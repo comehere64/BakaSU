@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
-<title>KernelSU</title>
+<title>BakaSU</title>
   <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -582,7 +582,7 @@ body.modal-open { overflow: hidden; }
   </div>
   <div class="topbar">
     <div class="topbar-inner">
-      <div class="topbar-title" id="topbarTitle">KernelSU</div>
+      <div class="topbar-title" id="topbarTitle">BakaSU</div>
       <div class="topbar-actions">
         <button class="icon-btn" id="themeToggle" title="切换主题">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -991,7 +991,7 @@ let appList = [];
 let moduleList = [];
 let systemInfoCache = null;
 
-const pageTitles = { home: 'KernelSU', superuser: '超级用户', modules: '模块', settings: '设置', files: '文件管理', keymint: 'keyMint 配置' };
+const pageTitles = { home: 'BakaSU', superuser: '超级用户', modules: '模块', settings: '设置', files: '文件管理', keymint: 'keyMint 配置' };
 
 async function api(path, options = {}) {
   try {
@@ -1375,7 +1375,7 @@ function themeDialog() {
 
   const colourSection = THEME.mode === 'system'
     ? `<div class="section-title">颜色</div>` +
-      `<div class="fm-props">原版用的是页面自带的那套浅色配色（上游 KernelSU 的样子）：状态卡是绿色、` +
+      `<div class="fm-props">原版用的是页面自带的那套浅色配色（上游 BakaSU 的样子）：状态卡是绿色、` +
       `背景不上色，也不跟随系统深浅。颜色选项、色彩风格和色彩标准只在浅色 / 深色 / 深色 AMOLED ` +
       `这三档里出现 —— 切过去就能选。</div>`
     : `<div class="section-title">颜色选项</div>` +
@@ -1695,7 +1695,7 @@ async function loadHome() {
     `}).join('');
 
     container.innerHTML = `
-      <div class="card card-clickable" onclick="showToast('KernelSU 工作正常')">
+      <div class="card card-clickable" onclick="showToast('BakaSU 工作正常')">
         <div class="status-card">
           <div class="status-label">工作状态</div>
           <div class="status-value" style="display:flex;align-items:center;gap:8px;">
@@ -1722,7 +1722,7 @@ async function loadHome() {
       <div class="section-title">功能开关</div>
       <div class="card">${featuresHtml}</div>
     `;
-    document.getElementById('versionInfo').textContent = 'KernelSU v' + info.version;
+    document.getElementById('versionInfo').textContent = 'BakaSU v' + info.version;
   } catch (e) {
     container.innerHTML = `
       <div class="card">
@@ -1734,7 +1734,7 @@ async function loadHome() {
       </div>
       <div class="warning-card">
         <svg class="warning-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-        <div class="warning-text">无法连接到 ksud 服务。请确认已刷入 KernelSU 且 webui 服务已启动。</div>
+        <div class="warning-text">无法连接到 ksud 服务。请确认已刷入 BakaSU 且 webui 服务已启动。</div>
       </div>
     `;
   }

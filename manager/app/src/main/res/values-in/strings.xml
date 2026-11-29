@@ -5,7 +5,7 @@
     <string name="home_click_to_install">Klik untuk memasang</string>
     <string name="home_working">Berfungsi</string>
     <string name="home_unsupported">Tidak didukung</string>
-    <string name="home_unsupported_reason">Driver KernelSU tidak terdeteksi di kernel Anda, salah pasang kernel?</string>
+    <string name="home_unsupported_reason">Driver BakaSU tidak terdeteksi di kernel Anda, salah pasang kernel?</string>
     <string name="home_kernel">Versi Kernel</string>
     <string name="home_susfs_version">Versi SuSFS</string>
     <string name="home_manager_version">Versi Manajer</string>
@@ -40,11 +40,11 @@
     <string name="safe_mode">Mode aman</string>
     <string name="reboot_to_apply">Mulai ulang untuk menerapkan perubahan</string>
     <string name="module_magisk_conflict">Konflik dengan Magisk, fungsi modul ditiadakan!</string>
-    <string name="home_learn_kernelsu">Pelajari KernelSU</string>
+    <string name="home_learn_kernelsu">Pelajari BakaSU</string>
     <string name="home_learn_kernelsu_url">https://kernelsu.org/id_ID/guide/what-is-kernelsu.html</string>
-    <string name="home_click_to_learn_kernelsu">Pelajari cara instal KernelSU dan menggunakan modul</string>
+    <string name="home_click_to_learn_kernelsu">Pelajari cara instal BakaSU dan menggunakan modul</string>
     <string name="home_support_title">Dukung Kami</string>
-    <string name="home_support_content">KernelSU akan selalu menjadi aplikasi gratis dan terbuka. Anda dapat memberikan donasi sebagai bentuk dukungan</string>
+    <string name="home_support_content">BakaSU akan selalu menjadi aplikasi gratis dan terbuka. Anda dapat memberikan donasi sebagai bentuk dukungan</string>
     <string name="profile_default">Bawaan</string>
     <string name="profile_template">Templat</string>
     <string name="profile_custom">Kustom</string>
@@ -55,7 +55,7 @@
     <string name="failed_to_update_app_profile">Gagal membarui Profil Aplikasi untuk %s</string>
     <string name="settings_umount_modules_default">Umount modul secara bawaan</string>
     <string name="settings_umount_modules_default_summary">Nilai bawaan global untuk \"Umount Modul\" di Profil Aplikasi. Jika diaktifkan, ini akan menghapus semua modifikasi sistem untuk aplikasi yang tidak memiliki profil</string>
-    <string name="profile_umount_modules_summary">Aktifkan opsi ini agar KernelSU dapat memulihkan kembali berkas yang termodifikasi oleh modul pada aplikasi ini</string>
+    <string name="profile_umount_modules_summary">Aktifkan opsi ini agar BakaSU dapat memulihkan kembali berkas yang termodifikasi oleh modul pada aplikasi ini</string>
     <string name="profile_selinux_domain">Domain</string>
     <string name="profile_selinux_rules">Aturan</string>
     <string name="module_update">Perbarui</string>
@@ -103,9 +103,9 @@
     <string name="settings_uninstall_temporary">Hapus sementara</string>
     <string name="settings_uninstall_permanent">Hapus permanen</string>
     <string name="settings_restore_stock_image">Pulihkan image bawaan</string>
-    <string name="settings_uninstall_temporary_message">Hapus sementara KernelSU, kembalikan ke kondisi awal setelah mulai ulang</string>
-    <string name="settings_uninstall_permanent_message">Hapus permanen KernelSU (root dan modul)</string>
-    <string name="settings_restore_stock_image_message">Pulihkan image bawaan ROM (jika cadangan tersedia), umumnya dilakukan sebelum OTA; jika ingin menghapus KernelSU, gunakan fungsi \"Hapus permanen\"</string>
+    <string name="settings_uninstall_temporary_message">Hapus sementara BakaSU, kembalikan ke kondisi awal setelah mulai ulang</string>
+    <string name="settings_uninstall_permanent_message">Hapus permanen BakaSU (root dan modul)</string>
+    <string name="settings_restore_stock_image_message">Pulihkan image bawaan ROM (jika cadangan tersedia), umumnya dilakukan sebelum OTA; jika ingin menghapus BakaSU, gunakan fungsi \"Hapus permanen\"</string>
     <string name="save_log">Simpan Log</string>
     <string name="log_saved">Log disimpan</string>
     <string name="unknown_module">Modul tidak dikenal</string>
@@ -169,7 +169,7 @@
     <string name="background_set_success">Latar belakang berhasil diatur</string>
     <string name="background_removed">Latar belakang khusus yang dihapus</string>
     <string name="icon_switch_title">Ubah ikon</string>
-    <string name="icon_switch_summary">Ubah ikon peluncur aplikasi ke ikon KernelSU</string>
+    <string name="icon_switch_summary">Ubah ikon peluncur aplikasi ke ikon BakaSU</string>
     <string name="icon_switched">Ikon dirubah</string>
     <string name="app_dpi_title">Ubah DPI</string>
     <string name="app_dpi_summary">Sesuaikan DPI layar hanya untuk aplikasi ini saja</string>
@@ -240,7 +240,7 @@
     <string name="settings_sucompat">Perintah su klasik</string>
     <string name="settings_sucompat_summary">Izinkan akses root melalui /system/bin/su, di proses baru.</string>
     <string name="settings_kernel_umount">Unmount modul</string>
-    <string name="settings_kernel_umount_summary">Perilaku umount tingkat kernel dikendalikan oleh KernelSU</string>
+    <string name="settings_kernel_umount_summary">Perilaku umount tingkat kernel dikendalikan oleh BakaSU</string>
     <string name="learn_more">Pelajari selengkapnya</string>
     <string name="home_seccomp_status">Status Seccomp</string>
     <string name="seccomp_status_not_supported">Tidak didukung</string>
@@ -292,7 +292,7 @@
     <string name="profile_namespace_global">Global</string>
     <string name="profile_namespace_individual">Individual</string>
     <string name="profile_flags">Flag</string>
-    <string name="profile_flags_desc_no_new_privs">Cegah peningkatan hak akses lebih lanjut melalui KernelSU dari dalam konteks profil root ini.</string>
+    <string name="profile_flags_desc_no_new_privs">Cegah peningkatan hak akses lebih lanjut melalui BakaSU dari dalam konteks profil root ini.</string>
     <string name="debug_version_notice">Anda sedang menggunakan build DEBUG dari manajer. Jika Anda tidak tahu apa itu versi DEBUG, segera beralih ke build RELEASE</string>
     <string name="unofficial_version_notice">Manajer yang Anda gunakan tidak resmi %s, mungkin izin akses tidak akan diberikan.</string>
     <string name="sulog_filter_root_execve">Root execve</string>
@@ -320,7 +320,7 @@
     <string name="settings_mode_disable_until_reboot">Nonaktifkan hingga Reboot</string>
     <string name="settings_mode_disable_always">Selalu dinonaktifkan</string>
     <string name="settings_sulog">Log SU</string>
-    <string name="settings_sulog_summary">Catat peristiwa terkait root ke dalam file sulog KernelSU.</string>
+    <string name="settings_sulog_summary">Catat peristiwa terkait root ke dalam file sulog BakaSU.</string>
     <string name="feature_status_managed_summary">Fitur ini dikelola oleh modul</string>
     <string name="theme_settings">Pengaturan tema</string>
     <string name="dynamic_palette_style">Gaya palet</string>
@@ -328,7 +328,7 @@
     <string name="predictive_back_animation_none">Tidak ada</string>
     <string name="predictive_back_animation_aosp">AOSP</string>
     <string name="predictive_back_animation_scale">Skala</string>
-    <string name="predictive_back_animation_ksu_classic">KernelSU Klasik</string>
+    <string name="predictive_back_animation_ksu_classic">BakaSU Klasik</string>
     <string name="predictive_back_exit_direction_follow_gesture">Ikuti Gestur</string>
     <string name="predictive_back_exit_direction_always_right">Selalu di Kanan</string>
     <string name="predictive_back_exit_direction_always_left">Selalu di Kiri</string>
@@ -559,7 +559,7 @@
     <string name="repo_add_repository">Tambahkan repositori</string>
     <string name="repo_configure">Pengaturan repositori</string>
     <string name="repo_api_type">Gaya API</string>
-    <string name="repo_api_kernel_su">API Modul KernelSU</string>
+    <string name="repo_api_kernel_su">API Modul BakaSU</string>
     <string name="repo_api_mmrl">API MMRL</string>
     <string name="repo_server_url">URL server</string>
     <string name="repo_sort">Urutkan</string>
@@ -590,8 +590,8 @@
     <string name="repo_source_empty">Tidak ada modul di repositori ini</string>
     <string name="repo_refresh_failed">Tidak dapat memuat ulang</string>
     <string name="repo_actions">Tindakan repositori</string>
-    <string name="repo_kernel_su">KernelSU Resmi</string>
-    <string name="repo_kernel_su_description">Repositori modul resmi KernelSU</string>
+    <string name="repo_kernel_su">BakaSU Resmi</string>
+    <string name="repo_kernel_su_description">Repositori modul resmi BakaSU</string>
     <string name="repo_built_in">Bawaan</string>
     <string name="repo_download_url_blocked">Tautan unduhan repositori diblokir.</string>
     <string name="repo_download_verify_failed">Verifikasi %1$s gagal. File tidak diinstal.</string>
@@ -663,7 +663,7 @@
     <string name="superuser_service_start_failed">RootService gagal dimulai. Coba lagi untuk memuat aplikasi.</string>
     <string name="superuser_packages_load_failed">Gagal memuat aplikasi dari RootService. Silakan coba lagi.</string>
     <string name="settings_shell_su_adb_only">Batasi akses root shell hanya untuk ADB</string>
-    <string name="settings_shell_su_adb_only_summary">Aktifkan pemeriksaan tambahan untuk shell: Hanya proses shell yang dimulai oleh adbd atau proses root KernelSU yang dapat memperoleh akses root</string>
+    <string name="settings_shell_su_adb_only_summary">Aktifkan pemeriksaan tambahan untuk shell: Hanya proses shell yang dimulai oleh adbd atau proses root BakaSU yang dapat memperoleh akses root</string>
     <string name="module_flash_complete">Modul berhasil di-flash</string>
     <string name="kernel_flash_complete">Kernel berhasil di-flash</string>
     <string name="patch_complete">Patch selesai diterapkan</string>
