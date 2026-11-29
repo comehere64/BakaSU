@@ -168,13 +168,16 @@ jobs:
       - name: Build APK
         run: |
           export BUILD_EXTRA_ARGS=""
+          # 管理器自身签名证书（isOfficialSignature 用它比对内核返回）。
+          # 与 build-lkm 烧进 ko 的 KSU_EXPECTED_* 必须一致。
+          export BUILD_EXTRA_ARGS="-PKSU_SIGN_SIZE=0x3ad -PKSU_SIGN_HASH=66a84a489ad9242bd2c5e6b767e319db37d44f9d448c1399f518d8bd0fc6e6bf"
           if [ "${{ github.event_name }}" == "pull_request" ]; then
             export KSU_PACKAGE_NAME="com.resukisu.resukisu.pr${{github.event.pull_request.number}}"
-            export BUILD_EXTRA_ARGS="-PKSU_PACKAGE_NAME=$KSU_PACKAGE_NAME"
+            export BUILD_EXTRA_ARGS="$BUILD_EXTRA_ARGS -PKSU_PACKAGE_NAME=$KSU_PACKAGE_NAME"
           elif [ "${{ github.ref_type }}" != "tag" ] && [ "${{ github.ref_name }}" != "main" ]; then
             export KSU_PACKAGE_NAME="com.resukisu.resukisu.dev"
             export KSU_NAME="BakaSU-DEV"
-            export BUILD_EXTRA_ARGS="-PKSU_PACKAGE_NAME=$KSU_PACKAGE_NAME -PKSU_NAME=$KSU_NAME"
+            export BUILD_EXTRA_ARGS="$BUILD_EXTRA_ARGS -PKSU_PACKAGE_NAME=$KSU_PACKAGE_NAME -PKSU_NAME=$KSU_NAME"
           fi
 
           if [ "${{ github.event_name }}" == "pull_request" ]; then

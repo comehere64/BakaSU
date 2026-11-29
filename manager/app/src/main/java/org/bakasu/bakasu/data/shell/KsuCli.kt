@@ -171,8 +171,8 @@ class KsuCliRepository(context: Context) {
         val out = shell.newJob()
             .add("${getKsuDaemonPath()} debug get-sign ${shellQuote(packageResourcePath)}")
             .to(ArrayList<String>(), null).exec().out
-        out.firstOrNull()?.trim()
-            .orEmpty() == "size: 0x377, hash: d3469712b6214462764a1d8d3e5cbe1d6819a0b629791b9f4101867821f1df64"
+        val expected = "size: ${BuildConfig.KSU_SIGN_SIZE}, hash: ${BuildConfig.KSU_SIGN_HASH}"
+        out.firstOrNull()?.trim().orEmpty() == expected
     }
 
     suspend fun getFeatureStatus(feature: String): String = withContext(Dispatchers.IO) {

@@ -137,6 +137,10 @@ android {
 
         val isPrBuild = rootProject.extra["isPrBuild"] as Boolean
         buildConfigField("boolean", "IS_PR_BUILD", isPrBuild.toString())
+        // 管理器自身签名证书（用于 isOfficialSignature 校验）。
+        // 默认取 BakaSU 官方值；CI 传 -PKSU_SIGN_SIZE / -PKSU_SIGN_HASH 覆盖。
+        buildConfigField("String", "KSU_SIGN_SIZE", "\"${project.findProperty("KSU_SIGN_SIZE") ?: "0x377"}\"")
+        buildConfigField("String", "KSU_SIGN_HASH", "\"${project.findProperty("KSU_SIGN_HASH") ?: "d3469712b6214462764a1d8d3e5cbe1d6819a0b629791b9f4101867821f1df64"}\"")
         resValue("string", "app_name", managerName)
 
         externalNativeBuild {
