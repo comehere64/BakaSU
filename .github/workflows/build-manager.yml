@@ -77,10 +77,10 @@ jobs:
     needs: prepare
     uses: ./.github/workflows/build-lkm.yml
     with:
-      # 非 PR 构建时把自有签名证书作为「第二期望值」烧进 ko，
-      # 这样用自签 APK 也能通过内核的 is_manager 校验（不覆盖上游主值）。
-      expected_pr_build_size: ${{ needs.prepare.outputs.expected_size || '0x3ad' }}
-      expected_pr_build_hash: ${{ needs.prepare.outputs.expected_hash || '66a84a489ad9242bd2c5e6b767e319db37d44f9d448c1399f518d8bd0fc6e6bf' }}
+      # 自有证书作为「主期望值」烧进 ko（不使用 PR 第二期望位）。
+      # ko 里同时保留 BakaSU 官方证书，官方 APK 依旧可用。
+      expected_size: '0x3ad'
+      expected_hash: '66a84a489ad9242bd2c5e6b767e319db37d44f9d448c1399f518d8bd0fc6e6bf'
     secrets: inherit
 
   build-ksuinit:
