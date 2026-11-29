@@ -43,8 +43,9 @@ object CalculatorLauncher {
     private fun fastCmd(context: Context, cmd: String): String =
         ShellUtils.fastCmd(shell(context), cmd)
 
-    private fun exec(context: Context, cmd: String): Int =
-        ShellUtils.fastCmdResult(shell(context), cmd).code
+    /** libsu 的 fastCmdResult 返回执行是否成功。 */
+    private fun exec(context: Context, cmd: String): Boolean =
+        ShellUtils.fastCmdResult(shell(context), cmd)
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -119,7 +120,7 @@ object CalculatorLauncher {
             } else {
                 "printf '%s\\n' ${clean.q()} > ${TRIGGER_FILE.q()} && chmod 600 ${TRIGGER_FILE.q()}"
             }
-            exec(context, cmd) == 0
+            exec(context, cmd)
         }.getOrDefault(false)
     }
 
