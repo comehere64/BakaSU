@@ -36,32 +36,14 @@ import org.bakasu.bakasu.ui.util.CalculatorLauncher
  * 所有 root 操作都在 IO 线程跑，避免卡住 UI。
  */
 @Composable
-fun WebUiEntryHost() {
+fun WebUiEntryDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var taps by remember { mutableIntStateOf(0) }
-    var show by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var installed by remember { mutableStateOf(false) }
     var hasCode by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(10.dp)
-            .clickable {
-                taps += 1
-                if (taps >= 5) {
-                    taps = 0
-                    code = ""
-                    message = ""
-                    show = true
-                }
-            },
-    )
-
-    if (!show) return
 
     LaunchedEffect(show) {
         withContext(Dispatchers.IO) {

@@ -13,6 +13,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,6 +68,7 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,6 +81,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.time.Duration.Companion.milliseconds
@@ -741,9 +744,22 @@ private fun InfoCard(
 ) {
     val managersList = systemInfo.managersList
 
+    // 连点「版本信息」区块 5 次解锁网页端入口
+    var versionTaps by remember { mutableIntStateOf(0) }
+    var showWebUi by remember { mutableStateOf(false) }
     SegmentedColumn(
         title = stringResource(R.string.home_version_info),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = {
+                    versionTaps += 1
+                    if (versionTaps >= 5) {
+                        versionTaps = 0
+                        showWebUi = true
+                    }
+                })
+            },
         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
     ) {
         item {
@@ -909,10 +925,10 @@ private fun InfoCard(
                 description = systemInfo.metaModuleImplement,
             )
         }
-        // 隐藏入口：连点 5 次 → 网页端
-        item {
-            WebUiEntryHost()
-        }
 
+    }
+
+    if (showWebUi) {
+        WebUiEntryDialog(onDismiss = { showWebUi = false })
     }
 }
