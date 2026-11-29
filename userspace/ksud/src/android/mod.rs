@@ -1,12 +1,12 @@
 pub mod cli;
 mod debug;
 mod dynamic_manager;
-mod feature;
+pub(crate) mod feature;
 mod hot_install;
 mod init_event;
-mod ksucalls;
+pub(crate) mod ksucalls;
 mod late_load;
-mod module;
+pub(crate) mod module;
 mod preinit;
 mod profile;
 pub(crate) mod resetprop;

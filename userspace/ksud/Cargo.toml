@@ -7,6 +7,9 @@ edition = "2024"
 
 [dependencies]
 anyhow = "1"
+# 网页端新增（BakaSU 原本没有）
+pinyin = "0.9"
+toml = "0.8"
 clap = { version = "4", features = ["derive"] }
 const_format = "0.2"
 log = "0.4"

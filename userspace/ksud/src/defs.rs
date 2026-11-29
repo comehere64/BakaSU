@@ -1,3 +1,9 @@
+// ---- 网页端新增的顶层状态文件（移植，未改动原有常量）----
+pub const WEBUI_JUMPS_PATH: &str = "/data/adb/ksu/webui_jumps.json";
+pub const WEBUI_QUICK_RUN_PATH: &str = "/data/adb/ksu/webui_quickrun.json";
+pub const WEBUI_THEME_PATH: &str = "/data/adb/ksu/webui_theme.json";
+pub const WEBUI_PREFS_PATH: &str = "/data/adb/ksu/webui_prefs.json";
+
 #[cfg(target_os = "android")]
 mod android {
     use const_format::concatcp;
@@ -14,6 +20,14 @@ mod android {
     pub const ADB_DIR: &str = "/data/adb/";
     pub const WORKING_DIR: &str = concatcp!(ADB_DIR, "ksu/");
     pub const BINARY_DIR: &str = concatcp!(WORKING_DIR, "bin/");
+    // ---- 以下为移植新增 ----
+    pub const ICON_DB_PATH: &str = concatcp!(WORKING_DIR, "cache/icon.db");
+    pub const STATE_DIR: &str = concatcp!(WORKING_DIR, "state/");
+    pub const WEBUI_PORT_PATH: &str = concatcp!(STATE_DIR, "webui.port");
+    pub const WEBUI_TOKEN_PATH: &str = concatcp!(STATE_DIR, "webui.token");
+    pub const WEBUI_TRIGGER_PATH: &str = concatcp!(STATE_DIR, "webui.trigger");
+    pub const CALCULATOR_PKG_PATH: &str = concatcp!(STATE_DIR, "calculator.pkg");
+    pub const SHELL_PATH: &str = "/system/bin/sh";
     pub const LIBRARY_DIR: &str = concatcp!(WORKING_DIR, "lib/");
     pub const LOG_DIR: &str = concatcp!(WORKING_DIR, "log/");
     pub const SULOGD_LOCK_PATH: &str = concatcp!(WORKING_DIR, "sulogd.lock");
