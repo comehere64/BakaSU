@@ -208,6 +208,8 @@ dependencies {
     implementation(libs.koin.compose.viewmodel)
 
     implementation(libs.gson)
+    implementation(libs.apkzlib)
+    implementation(libs.apksig)
     implementation(libs.commons.compress)
     implementation(libs.xz)
     implementation(libs.androidx.activity.compose)

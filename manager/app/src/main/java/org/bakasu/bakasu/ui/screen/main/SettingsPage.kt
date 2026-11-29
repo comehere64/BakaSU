@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.twotone.Article
 import androidx.compose.material.icons.automirrored.twotone.Undo
 import androidx.compose.material.icons.twotone.Adb
 import androidx.compose.material.icons.twotone.BugReport
+import androidx.compose.material.icons.twotone.Calculate
 import androidx.compose.material.icons.twotone.Delete
 import androidx.compose.material.icons.twotone.DeleteForever
 import androidx.compose.material.icons.twotone.ElectricalServices
@@ -480,6 +481,22 @@ fun SettingsPage(bottomPadding: Dp) {
                                     showBottomsheet = true
                                 },
                             )
+                        }
+
+                        // 计算器启动器：放在「发送日志」下面、「动态管理器」上面
+                        item {
+                            val calc = rememberCalculatorLauncherState()
+                            SettingsSwitchWidget(
+                                icon = Icons.TwoTone.Calculate,
+                                title = "计算器启动器",
+                                description = if (calc.installed)
+                                    "已安装，在计算器里输入暗码按 = 进入网页端"
+                                else
+                                    "把网页端入口藏进计算器，开启后设置暗码",
+                                checked = calc.installed,
+                                onCheckedChange = calc.onToggle,
+                            )
+                            CalculatorCodeDialog(calc)
                         }
 
                         if (homeState.systemStatus.isFullFeatured) {

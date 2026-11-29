@@ -51,6 +51,9 @@ aboutLibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "abo
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 
 [libraries]
+# 计算器启动器在设备上改包名 + 重签，需要 zip 重写器与签名器，跟随 AGP 版本
+apkzlib = { group = "com.android.tools.build", name = "apkzlib", version.ref = "agp" }
+apksig = { group = "com.android.tools.build", name = "apksig", version.ref = "agp" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
 xz = { module = "org.tukaani:xz", version.ref = "xz" }

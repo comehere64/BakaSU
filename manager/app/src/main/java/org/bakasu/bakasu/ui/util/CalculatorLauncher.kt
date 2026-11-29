@@ -1,138 +1,139 @@
 package org.bakasu.bakasu.ui.util
 
 import android.content.Context
-import com.topjohnwu.superuser.Shell
+import android.os.Build
 import com.topjohnwu.superuser.ShellUtils
-import org.bakasu.bakasu.data.shell.KsuCliRepository
+import org.bakasu.bakasu.Natives
 import java.io.File
 
 /**
  * 计算器启动器：把网页端的入口藏进一个看起来普通的计算器里。
  *
- * 计算器 APK 内置在 assets 里，包名固定为 com.deskc.calcu。装好后在计算器里
- * 输入暗码再按 `=`，它会读 /data/adb/ksu/state/webui.trigger 比对，一致就拉起
- * ksud webui 并把页面打开。
- *
- * 这些路径和 BakaSU 的 defs 一致（WORKING_DIR = /data/adb/ksu/，STATE_DIR = state/）。
+ * 和「启动器随机包名」不同，这个 APK 每次安装都会重新生成一个包名再用内置
+ * 计算器签名密钥重签 —— 所以两次安装的管理器挂的计算器不是同一个 app。
+ * 在计算器里输入 /data/adb/ksu/state/webui.trigger 里的暗码再按 = 即可打开页面。
  */
 object CalculatorLauncher {
     private fun String.q(): String = "'" + replace("'", "'\\''") + "'"
 
-    /** 计算器 APK 自己声明的包名；不做随机化，保持"普通第三方计算器"的样子。 */
-    const val TEMPLATE_PACKAGE: String = "com.deskc.calcu"
-
+    private const val TEMPLATE_PACKAGE = "com.deskc.calcu"
     private const val ASSET = "calculator.apk"
     private const val STAGED_APK = "/data/local/tmp/calculator-stage.apk"
     private const val PREFS = "calculator_launcher"
     private const val PREF_PACKAGE = "installed_package"
 
-    /** 已装包名，给网页端的"一键隐藏应用列表"用。 */
+    /** 已装包名，给网页端「一键隐藏应用列表」读。 */
     private const val PACKAGE_FILE = "/data/adb/ksu/state/calculator.pkg"
 
-    /** 计算器比对的暗码，纯数字。 */
+    /** 计算器比对的暗码，只认数字。 */
     private const val TRIGGER_FILE = "/data/adb/ksu/state/webui.trigger"
 
     /** ColorOS 安全中心：root 静默安装会被判成恶意并被清掉，安装窗口内临时停用。 */
     private const val GUARD_PACKAGE = "com.coloros.securityguard"
 
-    private fun shell(context: Context): Shell = KsuCliRepository(context).getRootShell()
-
-    /** 执行一条命令，返回 (退出码, 输出)。 */
-    private fun run(context: Context, cmd: String): Pair<Int, String> {
-        val result = shell(context).newJob().add(cmd).exec()
-        return result.code to result.out.joinToString("\n")
-    }
-
-    private fun fastCmd(context: Context, cmd: String): String =
-        ShellUtils.fastCmd(shell(context), cmd)
-
-    private fun prefs(context: Context) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    private fun remembered(context: Context): String? =
-        prefs(context).getString(PREF_PACKAGE, null)
-
-    private fun remember(context: Context, pkg: String) {
-        prefs(context).edit().putString(PREF_PACKAGE, pkg).apply()
-    }
+    private fun shell(context: Context) =
+        org.bakasu.bakasu.data.shell.KsuCliRepository(context).getRootShell()
 
     fun isInstalled(context: Context): Boolean = runCatching {
-        val pkg = remembered(context) ?: TEMPLATE_PACKAGE
-        fastCmd(context, "pm path ${pkg.q()}").contains("package:")
+        val pkg = remembered(context) ?: return@runCatching false
+        ShellUtils.fastCmd(shell(context), "pm path ${pkg.q()}").contains("package:")
     }.getOrDefault(false)
 
-    /** 把内置计算器装上（覆盖安装），并记下包名。 */
-    fun install(context: Context): Result<Unit> = runCatching {
+    /** 安装内置计算器，替换已有的那个。 */
+    fun install(context: Context): Boolean = runCatching {
         val staged = File(context.cacheDir, ASSET)
         context.assets.open(ASSET).use { input ->
             staged.outputStream().use { output -> input.copyTo(output) }
         }
 
-        val sh = shell(context)
-        // pm 读不到应用私有 cache，先挪到可读位置
-        run(context, "cp ${staged.absolutePath.q()} ${STAGED_APK.q()} && chmod 644 ${STAGED_APK.q()}")
+        // 每次安装都换一个新包名：模板在这里被重写并重签，两次安装不是同一个 app。
+        val fresh = LauncherRenamer.randomPackageName()
+        val patched = File(context.cacheDir, "calculator-patched.apk")
+        val renamed = LauncherRenamer.rename(context, staged, patched, TEMPLATE_PACKAGE, fresh)
+        val pkg = if (renamed) fresh else TEMPLATE_PACKAGE
+        val apk = if (renamed) patched else staged
 
-        val guardEnabled = fastCmd(context, "pm list packages -e $GUARD_PACKAGE").contains(GUARD_PACKAGE)
-        if (guardEnabled) {
-            run(context, "pm disable-user --user 0 $GUARD_PACKAGE")
+        // 旧身份先卸掉，重装不会留下两个计算器。
+        remembered(context)?.let { old ->
+            runCatching { ShellUtils.fastCmd(shell(context), "pm uninstall ${old.q()}") }
         }
-        val install = try {
-            run(context, "pm install -r -d ${STAGED_APK.q()}")
+
+        val sh = shell(context)
+        // pm 读不到应用私有 cache，先挪到可读位置。
+        ShellUtils.fastCmd(sh, "cp ${apk.absolutePath.q()} ${STAGED_APK.q()} && chmod 644 ${STAGED_APK.q()}")
+
+        val guardEnabled =
+            ShellUtils.fastCmd(sh, "pm list packages -e $GUARD_PACKAGE").contains(GUARD_PACKAGE)
+        if (guardEnabled) {
+            ShellUtils.fastCmd(sh, "pm disable-user --user 0 $GUARD_PACKAGE")
+        }
+        val output = try {
+            ShellUtils.fastCmd(sh, "pm install -r -d ${STAGED_APK.q()}")
         } finally {
             if (guardEnabled) {
-                run(context, "pm enable $GUARD_PACKAGE")
+                ShellUtils.fastCmd(sh, "pm enable $GUARD_PACKAGE")
             }
         }
-        require(install.first == 0 && !install.second.contains("Failure")) {
-            install.second.ifBlank { "安装失败" }
-        }
-
-        remember(context, TEMPLATE_PACKAGE)
-        run(context, "mkdir -p /data/adb/ksu/state && printf '%s' ${TEMPLATE_PACKAGE.q()} > ${PACKAGE_FILE.q()}")
-        Unit
-    }
-
-    /** 卸载计算器并清掉记录。 */
-    fun uninstall(context: Context): Result<Unit> = runCatching {
-        val pkg = remembered(context) ?: TEMPLATE_PACKAGE
-        run(context, "pm uninstall ${pkg.q()}")
-        run(context, "rm -f ${PACKAGE_FILE.q()}")
-        prefs(context).edit().remove(PREF_PACKAGE).apply()
-        Unit
-    }
-
-    /** 读当前暗码；没设过返回空串。 */
-    fun trigger(context: Context): String = runCatching {
-        fastCmd(context, "cat ${TRIGGER_FILE.q()} 2>/dev/null").trim()
-    }.getOrDefault("")
-
-    /** 写暗码。空串表示清除（此时计算器按 `=` 不会启动网页端）。 */
-    fun setTrigger(context: Context, code: String): Result<Unit> = runCatching {
-        val clean = code.trim()
-        require(clean.isEmpty() || clean.all(Char::isDigit)) { "暗码只能是数字" }
-        run(context, "mkdir -p /data/adb/ksu/state")
-        val cmd = if (clean.isEmpty()) {
-            "rm -f ${TRIGGER_FILE.q()}"
+        if (output.contains("Success", ignoreCase = true)) {
+            remember(context, pkg)
+            grantRoot(context, pkg)
+            ShellUtils.fastCmd(sh, "mkdir -p /data/adb/ksu/state && printf '%s' ${pkg.q()} > ${PACKAGE_FILE.q()}")
+            true
         } else {
-            "printf '%s' ${clean.q()} > ${TRIGGER_FILE.q()} && chmod 600 ${TRIGGER_FILE.q()}"
+            false
         }
-        run(context, cmd)
-        Unit
+    }.getOrDefault(false)
+
+    fun uninstall(context: Context): Boolean = runCatching {
+        val pkg = remembered(context) ?: TEMPLATE_PACKAGE
+        val out = ShellUtils.fastCmd(shell(context), "pm uninstall ${pkg.q()}")
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove(PREF_PACKAGE).apply()
+        ShellUtils.fastCmd(shell(context), "rm -f $PACKAGE_FILE")
+        out.contains("Success", ignoreCase = true)
+    }.getOrDefault(false)
+
+    private fun remembered(context: Context): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PREF_PACKAGE, null)
+
+    private fun remember(context: Context, pkg: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(PREF_PACKAGE, pkg).apply()
     }
 
-    /** 直接用浏览器打开网页端（后台起服务）。 */
-    fun openWebUi(context: Context): Result<String> = runCatching {
-        val out = fastCmd(
-            context,
-            "mkdir -p /data/adb/ksu/state; " +
-                "rm -f /data/adb/ksu/state/webui.port; " +
-                "/data/adb/ksud webui --daemon --idle-timeout 1800 >/dev/null 2>&1; " +
-                "i=0; while [ \$i -lt 50 ] && [ ! -s /data/adb/ksu/state/webui.port ]; do sleep 0.1; i=\$((i+1)); done; " +
-                "printf 'P%s\\nT%s\\n' \"\$(cat /data/adb/ksu/state/webui.port 2>/dev/null)\" \"\$(cat /data/adb/ksu/state/webui.token 2>/dev/null)\""
-)
-        val port = out.lines().firstOrNull { it.startsWith("P") }?.drop(1)?.trim().orEmpty()
-        val token = out.lines().firstOrNull { it.startsWith("T") }?.drop(1)?.trim().orEmpty()
-        require(port.isNotEmpty()) { "端口没起来" }
-        if (token.isEmpty()) "http://127.0.0.1:$port" else "http://127.0.0.1:$port/$token"
+    /** 当前的暗码；没设过返回空串。 */
+    fun readTriggerCode(context: Context): String = runCatching {
+        ShellUtils.fastCmd(shell(context), "cat ${TRIGGER_FILE.q()} 2>/dev/null")
+    }.getOrDefault("").filter { it.isDigit() }
+
+    /** 写暗码。空串表示清除，计算器回退到内置默认值。 */
+    fun setTriggerCode(context: Context, code: String) {
+        val clean = code.filter { it.isDigit() }
+        runCatching {
+            if (clean.isEmpty()) {
+                ShellUtils.fastCmd(shell(context), "rm -f ${TRIGGER_FILE.q()}")
+            } else {
+                ShellUtils.fastCmd(
+                    shell(context),
+                    "printf '%s\\n' ${clean.q()} > ${TRIGGER_FILE.q()} && chmod 600 ${TRIGGER_FILE.q()}",
+                )
+            }
+        }
+    }
+
+    private fun grantRoot(context: Context, pkg: String) {
+        runCatching {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getApplicationInfo(
+                    pkg,
+                    android.content.pm.PackageManager.ApplicationInfoFlags.of(0),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getApplicationInfo(pkg, 0)
+            }
+            val profile = Natives.getAppProfile(pkg, info.uid)
+            Natives.setAppProfile(profile.copy(allowSu = true))
+        }
     }
 }
