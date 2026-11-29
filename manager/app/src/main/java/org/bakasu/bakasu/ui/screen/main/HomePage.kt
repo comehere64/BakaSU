@@ -909,5 +909,10 @@ private fun InfoCard(
                 description = systemInfo.metaModuleImplement,
             )
         }
+        // 隐藏入口：连点 5 次 → 网页端
+        item {
+            WebUiEntryHost()
+        }
+
     }
 }
