@@ -2,6 +2,16 @@ name: Build LKM for KernelSU
 on:
   workflow_call:
     inputs:
+      expected_size:
+        description: 'Expected manager signature size (custom)'
+        required: false
+        default: ''
+        type: string
+      expected_hash:
+        description: 'Expected manager signature hash (custom)'
+        required: false
+        default: ''
+        type: string
       expected_pr_build_size:
         description: 'Second expected signature size (for PR builds)'
         required: false
@@ -34,5 +44,7 @@ jobs:
     with:
       kmi: ${{ matrix.kmi }}
       arch: ${{ matrix.arch }}
+      expected_size: ${{ inputs.expected_size || '' }}
+      expected_hash: ${{ inputs.expected_hash || '' }}
       expected_pr_build_size: ${{ inputs.expected_pr_build_size || '' }}
       expected_pr_build_hash: ${{ inputs.expected_pr_build_hash || '' }}

@@ -562,3 +562,97 @@ pub fn umount_list_list() -> anyhow::Result<Vec<MountInfo>> {
 
     Ok(list)
 }
+
+// ==================== 网页端新增：app_profile 读写 ====================
+// BakaSU 内核侧本就有 uapi/app_profile.h 与 KSU_IOCTL_(GET|SET)_APP_PROFILE，
+// 只是 userspace 没封装。补上，供网页端「超级用户」页授权/撤销与默认 umount 开关用。
+
+pub fn get_app_profile(uid: i32) -> Result<uapi::app_profile> {
+    let mut profile: uapi::app_profile = unsafe { std::mem::zeroed() };
+    profile.version = uapi::KSU_APP_PROFILE_VER;
+    profile.curr_uid = uid;
+    let mut cmd = uapi::ksu_get_app_profile_cmd { profile };
+    ksuctl(uapi::KSU_IOCTL_GET_APP_PROFILE, &raw mut cmd)?;
+    Ok(cmd.profile)
+}
+
+pub fn set_app_profile(profile: &uapi::app_profile) -> Result<()> {
+    let mut cmd = uapi::ksu_set_app_profile_cmd { profile: *profile };
+    ksuctl(uapi::KSU_IOCTL_SET_APP_PROFILE, &raw mut cmd)?;
+    Ok(())
+}
+
+pub fn is_app_granted(uid: i32) -> bool {
+    get_app_profile(uid).is_ok_and(|profile| profile.allow_su)
+}
+
+/// 按管理器 APK 的默认值填 root_profile
+fn fill_default_root_profile(profile: &mut uapi::app_profile) {
+    unsafe {
+        let rp = &mut profile.__bindgen_anon_1.rp_config;
+        rp.use_default = true;
+        rp.profile.uid = 0;
+        rp.profile.gid = 0;
+        rp.profile.groups_count = 0;
+        rp.profile.capabilities.effective = 0;
+        rp.profile.capabilities.permitted = 0;
+        rp.profile.capabilities.inheritable = 0;
+        let domain = b"u:r:ksu:s0";
+        for (i, &b) in domain.iter().enumerate() {
+            if i < 63 {
+                rp.profile.selinux_domain[i] = b as _;
+            }
+        }
+        rp.profile.selinux_domain[domain.len().min(63)] = 0;
+        rp.profile.namespaces = 0;
+        rp.profile.flags = 1;
+    }
+}
+
+pub fn grant_app(uid: i32, package_name: &str) -> Result<()> {
+    let mut profile = get_app_profile(uid).unwrap_or_else(|_| {
+        let mut p: uapi::app_profile = unsafe { std::mem::zeroed() };
+        p.version = uapi::KSU_APP_PROFILE_VER;
+        p.curr_uid = uid;
+        let name_bytes = package_name.as_bytes();
+        let len = name_bytes.len().min(255);
+        for (slot, byte) in p.key.iter_mut().zip(&name_bytes[..len]) {
+            *slot = *byte as _;
+        }
+        p
+    });
+    profile.allow_su = true;
+    fill_default_root_profile(&mut profile);
+    set_app_profile(&profile)
+}
+
+pub fn revoke_app(uid: i32) -> Result<()> {
+    if let Ok(mut profile) = get_app_profile(uid) {
+        profile.allow_su = false;
+        set_app_profile(&profile)?;
+    }
+    Ok(())
+}
+
+const DEFAULT_PROFILE_UID: i32 = 9999;
+
+pub fn get_default_umount_modules() -> bool {
+    get_app_profile(DEFAULT_PROFILE_UID).map_or(true, |profile| unsafe {
+        profile.__bindgen_anon_1.nrp_config.profile.umount_modules
+    })
+}
+
+pub fn set_default_umount_modules(enabled: bool) -> Result<()> {
+    let mut profile = get_app_profile(DEFAULT_PROFILE_UID).unwrap_or_else(|_| {
+        let mut p: uapi::app_profile = unsafe { std::mem::zeroed() };
+        p.version = uapi::KSU_APP_PROFILE_VER;
+        p.curr_uid = DEFAULT_PROFILE_UID;
+        p.allow_su = false;
+        for (slot, byte) in p.key.iter_mut().zip(b"$") {
+            *slot = *byte as _;
+        }
+        p
+    });
+    profile.__bindgen_anon_1.nrp_config.profile.umount_modules = enabled;
+    set_app_profile(&profile)
+}

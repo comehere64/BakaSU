@@ -28,6 +28,23 @@ struct Args {
 
 #[derive(clap::Subcommand, Debug)]
 enum Commands {
+    /// 网页端 HTTP 服务（移植新增）
+    Webui {
+        #[arg(short, long)]
+        port: Option<u16>,
+        #[arg(short, long)]
+        daemon: bool,
+        #[arg(long, default_value_t = 1800)]
+        idle_timeout: u64,
+        #[arg(long)]
+        watch: bool,
+        #[arg(long)]
+        reset_token: bool,
+        #[arg(long, value_name = "PACKAGES")]
+        auto_browser: Option<String>,
+        #[arg(long, value_name = "TOKEN")]
+        set_token: Option<String>,
+    },
     /// Flash an AnyKernel3 ZIP
     #[command(name = "anykernel3")]
     AnyKernel3 {
@@ -954,6 +971,46 @@ pub fn run() -> Result<()> {
         Commands::Initrc { command } => match command {
             Initrc::Refresh => regenerate_preinit(),
         },
+        Commands::Webui {
+            port,
+            daemon,
+            idle_timeout,
+            watch,
+            reset_token,
+            auto_browser,
+            set_token,
+        } => {
+            if let Some(token) = set_token {
+                println!("{}", crate::webui::set_token(&token)?);
+                Ok(())
+            } else if reset_token {
+                println!("{}", crate::webui::reset_token()?);
+                Ok(())
+            } else if let Some(package) = auto_browser {
+                if daemon {
+                    crate::utils::daemonize(true)?;
+                }
+                let packages: Vec<String> = package
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|name| !name.is_empty())
+                    .map(ToString::to_string)
+                    .collect();
+                crate::webui::serve_for_browser(&packages, port)
+            } else {
+                let (listener, bound_port) = crate::webui::bind_webui(port)?;
+                log::info!("Starting Web UI on port {bound_port}");
+                if daemon {
+                    crate::utils::daemonize(true)?;
+                }
+                let idle = std::time::Duration::from_secs(idle_timeout);
+                if watch {
+                    crate::webui::serve_watched(listener, idle)
+                } else {
+                    crate::webui::serve(listener, idle)
+                }
+            }
+        }
     };
 
     if let Err(e) = &result {
