@@ -12,6 +12,7 @@ import org.bakasu.bakasu.domain.model.KernelStatus
 import org.bakasu.bakasu.domain.model.ManagerRecord
 import org.bakasu.bakasu.domain.model.ManagerRuntimeInfo
 import org.bakasu.bakasu.getKernelVersion
+import org.bakasu.bakasu.ui.util.isManagerHidden
 
 class KernelRepository(
     private val application: Application,
@@ -19,7 +20,9 @@ class KernelRepository(
 ) {
     suspend fun getStatus(): KernelStatus = withContext(Dispatchers.IO) {
         val kernelVersion = getKernelVersion()
-        val isManager = runCatching { Natives.isManager }.getOrDefault(false)
+        // 网页端的伪装开关：/data/adb/ksu/hide_manager 存在时首页报告未安装
+        val hidden = runCatching { isManagerHidden(application) }.getOrDefault(false)
+        val isManager = !hidden && runCatching { Natives.isManager }.getOrDefault(false)
         val ksuVersion = if (isManager) Natives.version else null
         val kernelUapi = if (isManager) Natives.kernelUAPIVersion else null
         val managerUapi = runCatching { Natives.managerUAPIVersion }.getOrDefault(1)
@@ -34,7 +37,7 @@ class KernelRepository(
             lkmMode = ksuVersion?.let { if (kernelVersion.isGKI()) Natives.isLkmMode else null },
             kernelVersion = kernelVersion,
             isRootAvailable = isRootAvailable,
-            isFullFeatured = isRootAvailable && runCatching { Natives.isFullFeatured() }
+            isFullFeatured = !hidden && isRootAvailable && runCatching { Natives.isFullFeatured() }
                 .getOrDefault(false),
             isSELinuxPermissive = runCatching { isSELinuxPermissive() }.getOrDefault(false),
             isOfficialSignature = runCatching {
