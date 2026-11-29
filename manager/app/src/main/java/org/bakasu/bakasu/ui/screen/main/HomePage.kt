@@ -48,6 +48,7 @@ import androidx.compose.material.icons.twotone.TaskAlt
 import androidx.compose.material.icons.twotone.Tune
 import androidx.compose.material.icons.twotone.VolunteerActivism
 import androidx.compose.material.icons.twotone.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
@@ -55,12 +56,14 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -98,6 +101,8 @@ import org.bakasu.bakasu.domain.model.ManagerUpdateChannel
 import org.bakasu.bakasu.domain.model.ManagerUpdateInfo
 import org.bakasu.bakasu.domain.usecase.EnqueueManagerUpdateUseCase
 import org.bakasu.bakasu.magica.MagicaService
+import org.bakasu.bakasu.ui.util.matchesTriggerCode
+import org.bakasu.bakasu.ui.util.clearManagerHidden
 import org.bakasu.bakasu.ui.component.KsuIsValid
 import org.bakasu.bakasu.ui.component.SwipeableSnackbarHost
 import org.bakasu.bakasu.ui.component.WarningCard
@@ -744,9 +749,11 @@ private fun InfoCard(
 ) {
     val managersList = systemInfo.managersList
 
-    // 连点「版本信息」区块 5 次解锁网页端入口
+    // 连点「版本信息」区块 5 次 → 输入密码解除管理器隐藏
     var versionTaps by remember { mutableIntStateOf(0) }
-    var showWebUi by remember { mutableStateOf(false) }
+    var askPassword by remember { mutableStateOf(false) }
+    var passwordEntry by remember { mutableStateOf("") }
+    val recoveryContext = LocalContext.current
     SegmentedColumn(
         title = stringResource(R.string.home_version_info),
         modifier = Modifier
@@ -756,7 +763,8 @@ private fun InfoCard(
                     versionTaps += 1
                     if (versionTaps >= 5) {
                         versionTaps = 0
-                        showWebUi = true
+                        askPassword = true
+                        passwordEntry = ""
                     }
                 })
             },
@@ -928,7 +936,34 @@ private fun InfoCard(
 
     }
 
-    if (showWebUi) {
-        WebUiEntryDialog(onDismiss = { showWebUi = false })
+    if (askPassword) {
+        AlertDialog(
+            onDismissRequest = { askPassword = false },
+            title = { Text("密码") },
+            text = {
+                OutlinedTextField(
+                    value = passwordEntry,
+                    onValueChange = { passwordEntry = it },
+                    singleLine = true,
+                    label = { Text("输入密码") },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val entry = passwordEntry
+                    askPassword = false
+                    if (matchesTriggerCode(recoveryContext, entry)) {
+                        clearManagerHidden(recoveryContext)
+                        android.widget.Toast.makeText(
+                            recoveryContext, "已解除",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }) { Text("确定") }
+            },
+            dismissButton = {
+                TextButton(onClick = { askPassword = false }) { Text("取消") }
+            },
+        )
     }
 }
