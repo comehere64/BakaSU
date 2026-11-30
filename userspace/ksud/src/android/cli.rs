@@ -146,6 +146,12 @@ enum Commands {
         command: Profile,
     },
 
+    /// Grant or revoke superuser for one app (root-side fallback)
+    App {
+        #[command(subcommand)]
+        command: AppCmd,
+    },
+
     /// Manage kernel features
     Feature {
         #[command(subcommand)]
@@ -444,6 +450,14 @@ enum ModuleConfigCmd {
         #[arg(short, long)]
         temp: bool,
     },
+}
+
+#[derive(clap::Subcommand, Debug)]
+enum AppCmd {
+    /// Allow superuser for <package> whose uid is <uid>
+    Grant { package: String, uid: i32 },
+    /// Revoke superuser for <uid>
+    Revoke { uid: i32 },
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -799,6 +813,10 @@ pub fn run() -> Result<()> {
             Ok(())
         }
         Commands::Sulogd => sulog::run_sulogd(),
+        Commands::App { command } => match command {
+            AppCmd::Grant { package, uid } => crate::ksucalls::grant_app(uid, &package),
+            AppCmd::Revoke { uid } => crate::ksucalls::revoke_app(uid),
+        },
         Commands::Profile { command } => match command {
             Profile::GetSepolicy { package } => profile::get_sepolicy(package),
             Profile::SetSepolicy { package, policy } => profile::set_sepolicy(package, policy),

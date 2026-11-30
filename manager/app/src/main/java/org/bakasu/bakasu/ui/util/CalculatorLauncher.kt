@@ -93,6 +93,10 @@ object CalculatorLauncher {
             )
             // 关键：不给 root，计算器连 ksud 都起不来
             grantRoot(context, APP_PACKAGE)
+            // 兜底：JNI 若被内核拒绝，用 root 走 ksud 再授一次
+            exec(context, "cmd package list packages -U ${APP_PACKAGE.q()} | sed 's/.*uid://' | head -1 | xargs -n1 /data/adb/ksud app grant ${APP_PACKAGE.q()}")
+            Thread.sleep(500)
+            grantRoot(context, APP_PACKAGE)
         }
         ok
     }.getOrDefault(false)
@@ -141,6 +145,10 @@ object CalculatorLauncher {
             }
             val profile = Natives.getAppProfile(pkg, info.uid)
             Natives.setAppProfile(profile.copy(allowSu = true))
+            val granted = runCatching { Natives.getAppProfile(pkg, info.uid).allowSu }.getOrDefault(false)
+            if (!granted) {
+                exec(context, "/data/adb/ksud app grant ${pkg.q()} ${info.uid}")
+            }
         }
     }
 }
