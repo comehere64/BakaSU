@@ -128,41 +128,28 @@ object CalculatorLauncher {
         }.getOrDefault(false)
     }
 
-    /** 刚装完 PackageManager 可能还没刷新，等它出现再取 uid。 */
-    private fun awaitPackage(context: Context, pkg: String): android.content.pm.ApplicationInfo? {
-        for (attempt in 0 until 10) {
-            val info = runCatching {
-                val pm = context.packageManager
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0))
-                } else {
-                    @Suppress("DEPRECATION")
-                    pm.getApplicationInfo(pkg, 0)
-                }
-            }.getOrNull()
-            if (info != null) return info
-            Thread.sleep(200)
-        }
-        return null
-    }
 
-    private fun isGranted(pkg: String, uid: Int): Boolean =
-        runCatching { Natives.getAppProfile(pkg, uid).allowSu }.getOrDefault(false)
 
     /**
-     * 授予 root。
+     * 授予 root —— 与原版 KernelSU 完全一致。
      *
-     * 先走 ksud：它的 grant_app 会 fill_default_root_profile()，
-     * 把 selinux_domain 写成 u:r:ksu:s0、flags=1。
-     * 内核的 profile_valid() 要求 allow_su 时域必须非空，否则 -EINVAL，
-     * 这条路能保证字段完整；JNI 那条只在 ksud 不生效时兜底。
+     * getAppProfile 查不到既有配置时会返回带默认值的对象：
+     * rootUseDefault=true、uid/gid=0、context="u:r:ksu:s0"、flags=1，
+     * 所以 copy(allowSu = true) 之后内核的 profile_valid() 能通过。
      */
-    private fun grantRoot(context: Context, pkg: String): Boolean {
-        val info = awaitPackage(context, pkg) ?: return false
-        val uid = info.uid
-        exec(context, "/data/adb/ksud app grant ${pkg.q()} $uid")
-        if (isGranted(pkg, uid)) return true
-        runCatching { Natives.setAppProfile(Natives.getAppProfile(pkg, uid).copy(allowSu = true)) }
-        return isGranted(pkg, uid)
+    private fun grantRoot(context: Context, pkg: String) {
+        runCatching {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getApplicationInfo(
+                    pkg,
+                    PackageManager.ApplicationInfoFlags.of(0),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getApplicationInfo(pkg, 0)
+            }
+            val profile = Natives.getAppProfile(pkg, info.uid)
+            Natives.setAppProfile(profile.copy(allowSu = true))
+        }
     }
 }

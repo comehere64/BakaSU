@@ -57,7 +57,7 @@ fun rememberCalculatorLauncherState(): CalculatorLauncherState {
                 scope.launch {
                     codeText = withContext(Dispatchers.IO) {
                         CalculatorLauncher.readTriggerCode(context)
-                    }.ifEmpty { "1234" }
+                    }.ifEmpty { CalculatorLauncher.DEFAULT_TRIGGER_CODE }
                     dialogShown = true
                 }
             } else {
