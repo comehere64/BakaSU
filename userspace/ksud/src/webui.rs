@@ -2800,7 +2800,22 @@ fn handle_request(stream: &mut TcpStream, req: &HttpRequest, peer: Option<u32>) 
                         }
                         json_response(stream, &ApiResponse::ok("Updated"))
                     }
-                    Err(e) => error_response(stream, 500, &e.to_string()),
+                    Err(e) => {
+                        // 这个值已经写进内核了，只是暂时无法生效 —— 典型是 selinux_hide：
+                        // 开机完成后 backup_sepolicy 会被丢弃，再开启必然 EAGAIN(-11)。
+                        // 不保存的话重启后配置里还是旧值，永远起不来。所以先落盘，
+                        // 下次开机 post-fs-data 阶段 init_features() 就会真正把它启用。
+                        let saved = crate::feature::save_config();
+                        if let Err(save_err) = saved {
+                            log::warn!("Failed to save feature config: {save_err}");
+                        }
+                        let message = if e.to_string().contains("os error 11") {
+                            "需要重启后生效".to_string()
+                        } else {
+                            e.to_string()
+                        };
+                        error_response(stream, 500, &message)
+                    }
                 }
             }
             #[cfg(not(target_os = "android"))]
@@ -2976,9 +2991,9 @@ if [ -n "$HMA_NO_ACCESSIBILITY" ]; then
     APPLY_SETTINGS_PRESETS='"dev_options"'
 fi
 
-EXCLUDED_PACKAGES="eu.darken.sdmse me.weishu.kernelsu bin.mt.plus.canary bin.mt.plus org.telegram.messenger org.telegram.group me.bmax.apatch"
+EXCLUDED_PACKAGES="eu.darken.sdmse bin.mt.plus.canary bin.mt.plus org.telegram.messenger org.telegram.group me.bmax.apatch"
 
-# 管理器自己的包名由 ksud 传进来（分叉后不是 me.weishu.kernelsu 了），Scene 版再多塞一个。
+# 管理器自己的包名由 ksud 传进来（分叉后不是原版包名了），Scene 版再多塞一个。
 # 单独判断再拼，是因为空串也会拼出一个空元素，而下面把它整个当正则用（sed 's/ /|/g'）：空元素
 # 会让 grep -v 把所有包都排掉 —— 那是一个应用都写不进去，却还报成功。
 for EXTRA in "$HMA_MANAGER_PKG" "$HMA_EXTRA_EXCLUDE"; do

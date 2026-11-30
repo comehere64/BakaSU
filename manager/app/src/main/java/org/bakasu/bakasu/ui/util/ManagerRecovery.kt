@@ -16,7 +16,6 @@ fun clearManagerHidden(context: Context) {
     }
 }
 
-
 /**
  * [typed] 是否就是计算器收到的那串暗码。
  *

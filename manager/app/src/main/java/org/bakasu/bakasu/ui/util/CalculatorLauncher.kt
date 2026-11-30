@@ -3,7 +3,6 @@ package org.bakasu.bakasu.ui.util
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import android.util.Log
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ShellUtils
 import org.bakasu.bakasu.Natives
@@ -20,12 +19,10 @@ import java.io.File
  *   1. 读 /data/adb/ksu/state/calculator.pkg 里记的旧包名
  *   2. 旧包还在 → 先卸载，再删记录
  *   3. 写新包名 → 安装新 APK
- *   4. 授予 root（先 ksud，再 JNI 兜底）
+ *   4. 授予 root（JNI，与上游 KernelSU 同一条路径）
  *   旧包不存在就直接跳到第 3 步。
  */
 object CalculatorLauncher {
-    private const val TAG = "CalculatorGrant"
-
     private fun String.q(): String = "'" + replace("'", "'\\''") + "'"
 
     /** 模板 APK 自己声明的包名，随机包名在它基础上生成（长度必须一致）。 */
@@ -55,14 +52,14 @@ object CalculatorLauncher {
     }
 
     fun isInstalled(context: Context): Boolean = runCatching {
-        val pkg = remembered(context) ?: return@runCatching false
-        fastCmd(context, "pm path ${pkg.q()}").contains("package:")
+        val pkg = remembered(context) ?: readPackageFile(context) ?: return@runCatching false
+        pkg.isNotBlank() && fastCmd(context, "pm path ${pkg.q()}").contains("package:")
     }.getOrDefault(false)
 
     /** 装一个新的随机包名计算器；旧的那个先卸掉。 */
     fun install(context: Context): Boolean = runCatching {
         // 1) 清掉上一次的身份（有就卸，没有就跳过）
-        remembered(context)?.takeIf { it.isNotBlank() }?.let { old ->
+        (remembered(context) ?: readPackageFile(context))?.takeIf { it.isNotBlank() }?.let { old ->
             if (fastCmd(context, "pm path ${old.q()}").contains("package:")) {
                 exec(context, "pm uninstall ${old.q()}")
             }
@@ -93,7 +90,8 @@ object CalculatorLauncher {
             if (guardEnabled) exec(context, "pm enable $GUARD_PACKAGE")
         }
 
-        val ok = !output.contains("Failure", ignoreCase = true)
+        val ok = output.contains("Success", ignoreCase = true) &&
+            !output.contains("Failure", ignoreCase = true)
         if (ok) {
             // 5) 先写包名，再授 root
             remember(context, pkg)
@@ -104,15 +102,26 @@ object CalculatorLauncher {
     }.getOrDefault(false)
 
     fun uninstall(context: Context): Boolean = runCatching {
-        val pkg = remembered(context) ?: return@runCatching false
-        if (fastCmd(context, "pm path ${pkg.q()}").contains("package:")) {
-            exec(context, "pm uninstall ${pkg.q()}")
+        // prefs 可能没记录（清过应用数据/换了管理器），但 state 文件或包还在。
+        // 以前这里直接 return false，结果是包卸不掉、文件也不清，开关看起来永远关不上。
+        val pkg = remembered(context)
+            ?: readPackageFile(context)
+            ?: return@runCatching false
+        var removed = true
+        if (pkg.isNotBlank() && fastCmd(context, "pm path ${pkg.q()}").contains("package:")) {
+            removed = !fastCmd(context, "pm uninstall ${pkg.q()}")
+                .contains("Failure", ignoreCase = true)
         }
         exec(context, "rm -f ${PACKAGE_FILE.q()}")
         prefs(context).edit().remove(PREF_PACKAGE).apply()
         // 注意：不动 /data/adb/ksu/hide_manager，两者是独立开关
-        true
+        removed
     }.getOrDefault(false)
+
+    /** state 文件里记录的包名，prefs 丢了的时候用它兜底。 */
+    private fun readPackageFile(context: Context): String? = runCatching {
+        fastCmd(context, "cat ${PACKAGE_FILE.q()} 2>/dev/null").trim().ifEmpty { null }
+    }.getOrNull()
 
     fun readTriggerCode(context: Context): String = runCatching {
         fastCmd(context, "cat ${TRIGGER_FILE.q()} 2>/dev/null")
@@ -130,8 +139,6 @@ object CalculatorLauncher {
             exec(context, cmd)
         }.getOrDefault(false)
     }
-
-
 
     /**
      * 授予 root。先走和原版完全相同的 getAppProfile().copy(allowSu = true)，
@@ -187,7 +194,6 @@ object CalculatorLauncher {
             )
         }
     }
-
 
     /** 等 PackageManager 认得这个刚装上的包。 */
     private fun awaitInstalled(context: Context, pkg: String): android.content.pm.ApplicationInfo? {
