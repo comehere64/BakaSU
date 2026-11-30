@@ -3,6 +3,7 @@ package org.bakasu.bakasu.ui.util
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ShellUtils
 import org.bakasu.bakasu.Natives
@@ -23,6 +24,8 @@ import java.io.File
  *   旧包不存在就直接跳到第 3 步。
  */
 object CalculatorLauncher {
+    private const val TAG = "CalculatorGrant"
+
     private fun String.q(): String = "'" + replace("'", "'\\''") + "'"
 
     /** 模板 APK 自己声明的包名，随机包名在它基础上生成（长度必须一致）。 */
@@ -131,25 +134,47 @@ object CalculatorLauncher {
 
 
     /**
-     * 授予 root —— 与原版 KernelSU 完全一致。
+     * 授予 root —— 与原版 KernelSU 同样的 JNI 调用，只多了「等 PM 刷新 + 有限重试」。
      *
-     * getAppProfile 查不到既有配置时会返回带默认值的对象：
-     * rootUseDefault=true、uid/gid=0、context="u:r:ksu:s0"、flags=1，
-     * 所以 copy(allowSu = true) 之后内核的 profile_valid() 能通过。
+     * 刚 pm install 完，PackageManager 的缓存还没更新，getApplicationInfo 会抛
+     * NameNotFoundException，原版这一下没抓到就直接放弃了 —— 表现就是装完没授权。
+     * 这里等它出现，并把 setAppProfile 返回 false 的情况重试几次。
      */
     private fun grantRoot(context: Context, pkg: String) {
-        runCatching {
-            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getApplicationInfo(
-                    pkg,
-                    PackageManager.ApplicationInfoFlags.of(0),
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getApplicationInfo(pkg, 0)
-            }
-            val profile = Natives.getAppProfile(pkg, info.uid)
-            Natives.setAppProfile(profile.copy(allowSu = true))
+        val info = awaitInstalled(context, pkg)
+        if (info == null) {
+            Log.w(TAG, "grantRoot: package $pkg not visible to PM")
+            return
         }
+        repeat(5) { attempt ->
+            val saved = runCatching {
+                val profile = Natives.getAppProfile(pkg, info.uid)
+                Natives.setAppProfile(profile.copy(allowSu = true))
+            }.onFailure { Log.w(TAG, "grantRoot attempt $attempt failed", it) }
+                .getOrDefault(false)
+            Log.i(TAG, "grantRoot attempt=$attempt saved=$saved uid=${info.uid} pkg=$pkg")
+            if (saved) return
+            Thread.sleep(300)
+        }
+    }
+
+    /** 等 PackageManager 认得这个刚装上的包。 */
+    private fun awaitInstalled(context: Context, pkg: String): android.content.pm.ApplicationInfo? {
+        repeat(10) {
+            val info = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.packageManager.getApplicationInfo(
+                        pkg,
+                        PackageManager.ApplicationInfoFlags.of(0),
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    context.packageManager.getApplicationInfo(pkg, 0)
+                }
+            }.getOrNull()
+            if (info != null) return info
+            Thread.sleep(200)
+        }
+        return null
     }
 }
