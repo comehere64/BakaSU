@@ -26,6 +26,15 @@
 
     <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
 
+    <!-- Android 11+ 包可见性：计算器启动器装完要用 getApplicationInfo 拿 uid 授权，
+         而每次都是随机包名，没法按名字声明，这里按「桌面应用」整体放行。 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:name=".KernelSUApplication"
         android:allowBackup="true"
