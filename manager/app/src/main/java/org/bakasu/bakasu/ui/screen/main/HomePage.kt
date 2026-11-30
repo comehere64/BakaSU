@@ -378,6 +378,9 @@ fun HomePage(
                     systemInfo = uiState.systemInfo,
                     isSimpleMode = uiState.isSimpleMode,
                     showHomeCardIcons = uiState.showHomeCardIcons,
+                    // 解除伪装后要重新读一次状态，否则首页仍显示「未安装」，
+                    // 得杀进程重进才恢复 —— 以前就是这个毛病。
+                    onManagerRecovered = { viewModel.refreshData(refreshUI = true) },
                 )
             }
 
@@ -746,6 +749,7 @@ private fun InfoCard(
     systemInfo: HomeSystemInfo,
     isSimpleMode: Boolean,
     showHomeCardIcons: Boolean,
+    onManagerRecovered: () -> Unit,
 ) {
     val managersList = systemInfo.managersList
 
@@ -954,6 +958,7 @@ private fun InfoCard(
                     askPassword = false
                     if (matchesTriggerCode(recoveryContext, entry)) {
                         clearManagerHidden(recoveryContext)
+                        onManagerRecovered()
                         android.widget.Toast.makeText(
                             recoveryContext, "已解除",
                             android.widget.Toast.LENGTH_SHORT,

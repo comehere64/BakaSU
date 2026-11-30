@@ -1410,7 +1410,9 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
         .cmd = KSU_IOCTL_SET_APP_PROFILE,
         .name = "SET_APP_PROFILE",
         .handler = do_set_app_profile,
-        .perm_check = only_manager 
+        // 允许 root 进程（ksud）写入：管理器被卸载或尚未装好时，
+        // 计算器启动器仍需要由 root 侧补一条授权，否则永远只能手动点。
+        .perm_check = manager_or_root
     },
     { 
         .cmd = KSU_IOCTL_GET_FEATURE, 
