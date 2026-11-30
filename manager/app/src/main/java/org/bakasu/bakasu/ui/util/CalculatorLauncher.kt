@@ -134,29 +134,60 @@ object CalculatorLauncher {
 
 
     /**
-     * 授予 root —— 与原版 KernelSU 同样的 JNI 调用，只多了「等 PM 刷新 + 有限重试」。
-     *
-     * 刚 pm install 完，PackageManager 的缓存还没更新，getApplicationInfo 会抛
-     * NameNotFoundException，原版这一下没抓到就直接放弃了 —— 表现就是装完没授权。
-     * 这里等它出现，并把 setAppProfile 返回 false 的情况重试几次。
+     * 授予 root。先走和原版完全相同的 getAppProfile().copy(allowSu = true)，
+     * 失败再显式构造一个字段齐全的 Profile（域写死 u:r:ksu:s0），两条都是 JNI。
+     * 结果追加到 /data/adb/ksu/state/calculator.grant.log，方便排查。
      */
     private fun grantRoot(context: Context, pkg: String) {
         val info = awaitInstalled(context, pkg)
         if (info == null) {
-            Log.w(TAG, "grantRoot: package $pkg not visible to PM")
+            note(context, "pkg=$pkg notVisible")
             return
         }
+        val uid = info.uid
+        var detail = ""
         repeat(5) { attempt ->
-            val saved = runCatching {
-                val profile = Natives.getAppProfile(pkg, info.uid)
-                Natives.setAppProfile(profile.copy(allowSu = true))
-            }.onFailure { Log.w(TAG, "grantRoot attempt $attempt failed", it) }
-                .getOrDefault(false)
-            Log.i(TAG, "grantRoot attempt=$attempt saved=$saved uid=${info.uid} pkg=$pkg")
-            if (saved) return
+            val byCopy = runCatching {
+                val current = Natives.getAppProfile(pkg, uid)
+                detail = "ctx=${current.context} before=${current.allowSu}"
+                Natives.setAppProfile(current.copy(allowSu = true))
+            }.getOrDefault(false)
+            if (byCopy) {
+                note(context, "pkg=$pkg uid=$uid attempt=$attempt copy=true $detail")
+                return
+            }
+            val byExplicit = runCatching {
+                Natives.setAppProfile(
+                    Natives.Profile(
+                        name = pkg,
+                        currentUid = uid,
+                        allowSu = true,
+                        context = "u:r:ksu:s0",
+                        flags = 1L,
+                    ),
+                )
+            }.getOrDefault(false)
+            note(context, "pkg=$pkg uid=$uid attempt=$attempt copy=false explicit=$byExplicit $detail")
+            if (byExplicit) return
             Thread.sleep(300)
         }
+        note(context, "pkg=$pkg uid=$uid giveup")
     }
+
+    /** 诊断用：结果写进 state 目录，logcat 缓冲区留不住。 */
+    private fun note(context: Context, line: String) {
+        val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+            .format(java.util.Date())
+        val payload = "$ts $line"
+        runCatching {
+            fastCmd(
+                context,
+                "mkdir -p /data/adb/ksu/state && printf '%s\\n' " + payload.q() +
+                    " >> /data/adb/ksu/state/calculator.grant.log",
+            )
+        }
+    }
+
 
     /** 等 PackageManager 认得这个刚装上的包。 */
     private fun awaitInstalled(context: Context, pkg: String): android.content.pm.ApplicationInfo? {
