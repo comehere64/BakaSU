@@ -12,109 +12,109 @@ import java.io.File
 /**
  * 计算器启动器：把网页端入口藏进一个看起来普通的计算器里。
  *
- * 计算器 APK 内置在 assets，包名固定 com.deskc.calcu。装好后在计算器里输入暗码
- * 按 `=`，它会读 /data/adb/ksu/state/webui.trigger 比对，一致就拉起 ksud webui。
+ * 每次安装都换一个新的随机包名（模板 com.deskc.calcu 重写成 com.xxxxx.yyyyy，
+ * 用 assets 里的 calculator-signing.jks 在设备上重签），这样两次安装不是同一个 app。
  *
- * 装完必须立刻授予 root（grantRoot）：计算器自己要跑 su 才能启动守护进程，
- * 少了这一步，计算器即使装上也会因为拿不到 root 而打不开网页端。
+ * 安装顺序（按需求）：
+ *   1. 读 /data/adb/ksu/state/calculator.pkg 里记的旧包名
+ *   2. 旧包还在 → 先卸载，再删记录
+ *   3. 写新包名 → 安装新 APK
+ *   4. 授予 root（先 ksud，再 JNI 兜底）
+ *   旧包不存在就直接跳到第 3 步。
  */
 object CalculatorLauncher {
     private fun String.q(): String = "'" + replace("'", "'\\''") + "'"
 
-    private const val APP_PACKAGE = "com.deskc.calcu"
+    /** 模板 APK 自己声明的包名，随机包名在它基础上生成（长度必须一致）。 */
+    private const val TEMPLATE_PACKAGE = "com.deskc.calcu"
     private const val ASSET = "calculator.apk"
     private const val STAGED_APK = "/data/local/tmp/calculator-stage.apk"
     private const val PREFS = "calculator_launcher"
     private const val PREF_PACKAGE = "installed_package"
 
-    /** 已装包名，留给网页端的一键隐藏应用列表用。 */
+    /** 当前安装的包名，网页端的一键隐藏会读这个文件。 */
     private const val PACKAGE_FILE = "/data/adb/ksu/state/calculator.pkg"
-
-    /** 计算器比对的暗码，纯数字。 */
+    /** 计算器比对的暗码。 */
     private const val TRIGGER_FILE = "/data/adb/ksu/state/webui.trigger"
-
-    /** 暗码没设过时计算器会退回到它内置的这串。 */
     const val DEFAULT_TRIGGER_CODE = "1234"
 
+    /** ColorOS 安全中心：root 静默安装会被判成恶意并在装完后清掉。 */
     private const val GUARD_PACKAGE = "com.coloros.securityguard"
 
     private fun shell(context: Context): Shell = KsuCliRepository(context).getRootShell()
-
-    private fun fastCmd(context: Context, cmd: String): String =
-        ShellUtils.fastCmd(shell(context), cmd)
-
-    /** libsu 的 fastCmdResult 返回执行是否成功。 */
-    private fun exec(context: Context, cmd: String): Boolean =
-        ShellUtils.fastCmdResult(shell(context), cmd)
+    private fun fastCmd(context: Context, cmd: String): String = ShellUtils.fastCmd(shell(context), cmd)
+    private fun exec(context: Context, cmd: String): Boolean = ShellUtils.fastCmdResult(shell(context), cmd)
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    private fun remembered(context: Context): String? =
-        prefs(context).getString(PREF_PACKAGE, null)
-
+    private fun remembered(context: Context): String? = prefs(context).getString(PREF_PACKAGE, null)
     private fun remember(context: Context, pkg: String) {
         prefs(context).edit().putString(PREF_PACKAGE, pkg).apply()
     }
 
     fun isInstalled(context: Context): Boolean = runCatching {
-        val pkg = remembered(context) ?: APP_PACKAGE
+        val pkg = remembered(context) ?: return@runCatching false
         fastCmd(context, "pm path ${pkg.q()}").contains("package:")
     }.getOrDefault(false)
 
-    /** 装上内置计算器，并立即授予 root。 */
+    /** 装一个新的随机包名计算器；旧的那个先卸掉。 */
     fun install(context: Context): Boolean = runCatching {
+        // 1) 清掉上一次的身份（有就卸，没有就跳过）
+        remembered(context)?.takeIf { it.isNotBlank() }?.let { old ->
+            if (fastCmd(context, "pm path ${old.q()}").contains("package:")) {
+                exec(context, "pm uninstall ${old.q()}")
+            }
+            exec(context, "rm -f ${PACKAGE_FILE.q()}")
+            prefs(context).edit().remove(PREF_PACKAGE).apply()
+        }
+
+        // 2) 生成新包名并重签模板
         val staged = File(context.cacheDir, ASSET)
         context.assets.open(ASSET).use { input ->
             staged.outputStream().use { output -> input.copyTo(output) }
         }
+        val fresh = LauncherRenamer.randomPackageName()
+        val patched = File(context.cacheDir, "calculator-patched.apk")
+        val renamed = LauncherRenamer.rename(context, staged, patched, TEMPLATE_PACKAGE, fresh)
+        val pkg = if (renamed) fresh else TEMPLATE_PACKAGE
+        val apk = if (renamed) patched else staged
 
-        // pm 读不到应用私有 cache，先挪到可读位置
-        exec(context, "cp ${staged.absolutePath.q()} ${STAGED_APK.q()} && chmod 644 ${STAGED_APK.q()}")
+        // 3) pm 读不到应用私有 cache，先挪到可读位置
+        exec(context, "cp ${apk.absolutePath.q()} ${STAGED_APK.q()} && chmod 644 ${STAGED_APK.q()}")
 
-        // ColorOS 安全中心会把 root 静默安装判成恶意并在装完后清掉，安装窗口内临时停用
+        // 4) ColorOS 安全中心在安装窗口内临时停用
         val guardEnabled = fastCmd(context, "pm list packages -e $GUARD_PACKAGE").contains(GUARD_PACKAGE)
-        if (guardEnabled) {
-            exec(context, "pm disable-user --user 0 $GUARD_PACKAGE")
-        }
+        if (guardEnabled) exec(context, "pm disable-user --user 0 $GUARD_PACKAGE")
         val output = try {
             fastCmd(context, "pm install -r -d ${STAGED_APK.q()}")
         } finally {
-            if (guardEnabled) {
-                exec(context, "pm enable $GUARD_PACKAGE")
-            }
+            if (guardEnabled) exec(context, "pm enable $GUARD_PACKAGE")
         }
 
-        val ok = !output.contains("Failure")
+        val ok = !output.contains("Failure", ignoreCase = true)
         if (ok) {
-            remember(context, APP_PACKAGE)
-            exec(
-                context,
-                "mkdir -p /data/adb/ksu/state && printf '%s' ${APP_PACKAGE.q()} > ${PACKAGE_FILE.q()}",
-            )
-            // 关键：不给 root，计算器连 ksud 都起不来
-            grantRoot(context, APP_PACKAGE)
-            // 兜底：JNI 若被内核拒绝，用 root 走 ksud 再授一次
-            exec(context, "cmd package list packages -U ${APP_PACKAGE.q()} | sed 's/.*uid://' | head -1 | xargs -n1 /data/adb/ksud app grant ${APP_PACKAGE.q()}")
-            Thread.sleep(500)
-            grantRoot(context, APP_PACKAGE)
+            // 5) 先写包名，再授 root
+            remember(context, pkg)
+            exec(context, "mkdir -p /data/adb/ksu/state && printf '%s\\n' ${pkg.q()} > ${PACKAGE_FILE.q()}")
+            grantRoot(context, pkg)
         }
         ok
     }.getOrDefault(false)
 
     fun uninstall(context: Context): Boolean = runCatching {
-        val pkg = remembered(context) ?: APP_PACKAGE
-        fastCmd(context, "pm uninstall ${pkg.q()}")
-        prefs(context).edit().remove(PREF_PACKAGE).apply()
+        val pkg = remembered(context) ?: return@runCatching false
+        if (fastCmd(context, "pm path ${pkg.q()}").contains("package:")) {
+            exec(context, "pm uninstall ${pkg.q()}")
+        }
         exec(context, "rm -f ${PACKAGE_FILE.q()}")
+        prefs(context).edit().remove(PREF_PACKAGE).apply()
+        // 注意：不动 /data/adb/ksu/hide_manager，两者是独立开关
         true
     }.getOrDefault(false)
 
-    /** 读当前暗码；没设过返回空串。 */
     fun readTriggerCode(context: Context): String = runCatching {
         fastCmd(context, "cat ${TRIGGER_FILE.q()} 2>/dev/null")
     }.getOrDefault("").filter { it.isDigit() }
 
-    /** 写暗码；空串表示清除，让计算器退回内置默认值。 */
     fun setTriggerCode(context: Context, code: String): Boolean {
         val clean = code.filter { it.isDigit() }
         return runCatching {
@@ -128,27 +128,41 @@ object CalculatorLauncher {
         }.getOrDefault(false)
     }
 
-    /**
-     * 把计算器加进 root 白名单。
-     *
-     * 读出现有条目再改 allowSu，而不是整条覆盖：这样不会把用户后来设的
-     * 其他字段（mount、umount）一起清掉。
-     */
-    private fun grantRoot(context: Context, pkg: String) {
-        runCatching {
-            val pm = context.packageManager
-            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0))
-            } else {
-                @Suppress("DEPRECATION")
-                pm.getApplicationInfo(pkg, 0)
-            }
-            val profile = Natives.getAppProfile(pkg, info.uid)
-            Natives.setAppProfile(profile.copy(allowSu = true))
-            val granted = runCatching { Natives.getAppProfile(pkg, info.uid).allowSu }.getOrDefault(false)
-            if (!granted) {
-                exec(context, "/data/adb/ksud app grant ${pkg.q()} ${info.uid}")
-            }
+    /** 刚装完 PackageManager 可能还没刷新，等它出现再取 uid。 */
+    private fun awaitPackage(context: Context, pkg: String): android.content.pm.ApplicationInfo? {
+        for (attempt in 0 until 10) {
+            val info = runCatching {
+                val pm = context.packageManager
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getApplicationInfo(pkg, 0)
+                }
+            }.getOrNull()
+            if (info != null) return info
+            Thread.sleep(200)
         }
+        return null
+    }
+
+    private fun isGranted(pkg: String, uid: Int): Boolean =
+        runCatching { Natives.getAppProfile(pkg, uid).allowSu }.getOrDefault(false)
+
+    /**
+     * 授予 root。
+     *
+     * 先走 ksud：它的 grant_app 会 fill_default_root_profile()，
+     * 把 selinux_domain 写成 u:r:ksu:s0、flags=1。
+     * 内核的 profile_valid() 要求 allow_su 时域必须非空，否则 -EINVAL，
+     * 这条路能保证字段完整；JNI 那条只在 ksud 不生效时兜底。
+     */
+    private fun grantRoot(context: Context, pkg: String): Boolean {
+        val info = awaitPackage(context, pkg) ?: return false
+        val uid = info.uid
+        exec(context, "/data/adb/ksud app grant ${pkg.q()} $uid")
+        if (isGranted(pkg, uid)) return true
+        runCatching { Natives.setAppProfile(Natives.getAppProfile(pkg, uid).copy(allowSu = true)) }
+        return isGranted(pkg, uid)
     }
 }

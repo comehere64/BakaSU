@@ -16,15 +16,6 @@ fun clearManagerHidden(context: Context) {
     }
 }
 
-/** 开关隐藏管理器状态：只写标记文件，不改任何权限判定与内核状态。 */
-fun setManagerHidden(context: Context, hidden: Boolean) {
-    val cmd = if (hidden) {
-        "mkdir -p /data/adb/ksu && : > /data/adb/ksu/hide_manager"
-    } else {
-        "rm -f /data/adb/ksu/hide_manager"
-    }
-    runCatching { ShellUtils.fastCmd(KsuCliRepository(context).getRootShell(), cmd) }
-}
 
 /**
  * [typed] 是否就是计算器收到的那串暗码。
