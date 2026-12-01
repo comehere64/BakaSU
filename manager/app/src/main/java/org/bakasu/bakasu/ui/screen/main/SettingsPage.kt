@@ -483,20 +483,22 @@ fun SettingsPage(bottomPadding: Dp) {
                             )
                         }
 
-                        // 计算器启动器：放在「发送日志」下面、「动态管理器」上面
+                        // 网页端入口：放在「发送日志」下面、「动态管理器」上面。
+                        // 开一次先设密码，再选把入口藏进 Via 还是计算器。
                         item {
                             val calc = rememberCalculatorLauncherState()
                             SettingsSwitchWidget(
                                 icon = Icons.TwoTone.Calculate,
-                                title = "计算器启动器",
+                                title = "网页端入口",
                                 description = if (calc.installed)
-                                    "已安装，在计算器里输入暗码按 = 进入网页端"
+                                    "已安装，Via 双击主页 Logo 或计算器输入暗码进入"
                                 else
-                                    "把网页端入口藏进计算器，开启后设置暗码",
+                                    "把网页端入口藏进 Via 或计算器，开启后设置密码",
                                 checked = calc.installed,
                                 onCheckedChange = calc.onToggle,
                             )
                             CalculatorCodeDialog(calc)
+                            LaunchTargetPickerDialog(calc)
                         }
 
                         if (homeState.systemStatus.isFullFeatured) {

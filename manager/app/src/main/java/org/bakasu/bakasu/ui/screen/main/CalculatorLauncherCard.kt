@@ -1,7 +1,10 @@
 package org.bakasu.bakasu.ui.screen.main
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -16,20 +19,29 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bakasu.bakasu.ui.util.CalculatorLauncher
+import org.bakasu.bakasu.ui.util.ViaLauncher
+
+/** 二选一：入口藏进 Via，还是藏进计算器。 */
+enum class LaunchTarget { Via, Calculator }
 
 data class CalculatorLauncherState(
     val installed: Boolean,
     val dialogShown: Boolean,
+    val pickerShown: Boolean,
     val codeText: String,
+    val busy: Boolean,
     val onDialogShownChange: (Boolean) -> Unit,
+    val onPickerShownChange: (Boolean) -> Unit,
     val onCodeChange: (String) -> Unit,
     val onToggle: (Boolean) -> Unit,
     val onConfirm: () -> Unit,
+    val onPick: (LaunchTarget) -> Unit,
 )
 
 @Composable
@@ -38,19 +50,26 @@ fun rememberCalculatorLauncherState(): CalculatorLauncherState {
     val context = LocalContext.current
     var installed by remember { mutableStateOf(false) }
     var dialogShown by remember { mutableStateOf(false) }
+    var pickerShown by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     var codeText by remember { mutableStateOf("") }
 
+    fun refresh() {
+        installed = CalculatorLauncher.isInstalled(context) || ViaLauncher.isInstalled(context)
+    }
+
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
-            installed = CalculatorLauncher.isInstalled(context)
-        }
+        withContext(Dispatchers.IO) { refresh() }
     }
 
     return CalculatorLauncherState(
         installed = installed,
         dialogShown = dialogShown,
+        pickerShown = pickerShown,
         codeText = codeText,
+        busy = busy,
         onDialogShownChange = { dialogShown = it },
+        onPickerShownChange = { pickerShown = it },
         onCodeChange = { codeText = it },
         onToggle = { enable ->
             if (enable) {
@@ -62,21 +81,38 @@ fun rememberCalculatorLauncherState(): CalculatorLauncherState {
                 }
             } else {
                 scope.launch {
-                    installed = withContext(Dispatchers.IO) {
-                        CalculatorLauncher.uninstall(context)
-                        CalculatorLauncher.isInstalled(context)
+                    busy = true
+                    withContext(Dispatchers.IO) {
+                        if (CalculatorLauncher.isInstalled(context)) CalculatorLauncher.uninstall(context)
+                        if (ViaLauncher.isInstalled(context)) ViaLauncher.uninstall(context)
+                        refresh()
                     }
+                    busy = false
                 }
             }
         },
         onConfirm = {
+            // 密码先写下去，装哪个由紧接着的小窗决定。
             dialogShown = false
             scope.launch {
-                installed = withContext(Dispatchers.IO) {
+                withContext(Dispatchers.IO) {
                     CalculatorLauncher.setTriggerCode(context, codeText)
-                    CalculatorLauncher.install(context)
-                    CalculatorLauncher.isInstalled(context)
                 }
+                pickerShown = true
+            }
+        },
+        onPick = { target ->
+            pickerShown = false
+            scope.launch {
+                busy = true
+                withContext(Dispatchers.IO) {
+                    when (target) {
+                        LaunchTarget.Via -> ViaLauncher.install(context)
+                        LaunchTarget.Calculator -> CalculatorLauncher.install(context)
+                    }
+                    refresh()
+                }
+                busy = false
             }
         },
     )
@@ -90,7 +126,7 @@ fun CalculatorCodeDialog(state: CalculatorLauncherState) {
         title = { Text("自定义密码") },
         text = {
             Column {
-                Text("在计算器里输入这串数字再按 = 就会打开网页管理器。只能填数字；留空表示用内置的默认值。")
+                Text("在入口里输入这串数字就会打开网页管理器。只能填数字；留空表示用内置的默认值。")
                 OutlinedTextField(
                     value = state.codeText,
                     onValueChange = { typed: String -> state.onCodeChange(typed.filter { it.isDigit() }) },
@@ -105,4 +141,40 @@ fun CalculatorCodeDialog(state: CalculatorLauncherState) {
         confirmButton = { TextButton(onClick = { state.onConfirm() }) { Text("确定") } },
         dismissButton = { TextButton(onClick = { state.onDialogShownChange(false) }) { Text("取消") } },
     )
+}
+
+/** 密码确认后的小窗：上面 Via，下面计算器。 */
+@Composable
+fun LaunchTargetPickerDialog(state: CalculatorLauncherState) {
+    if (!state.pickerShown) return
+    AlertDialog(
+        onDismissRequest = { state.onPickerShownChange(false) },
+        title = { Text("装到哪个入口") },
+        text = {
+            Column {
+                PickerRow("Via", "主页双击 Logo 进网页端（包名固定 mark.via）") {
+                    state.onPick(LaunchTarget.Via)
+                }
+                Spacer(Modifier.height(8.dp))
+                PickerRow("计算器", "输入暗码再按 = 进网页端（每次重装随机包名）") {
+                    state.onPick(LaunchTarget.Calculator)
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = { state.onPickerShownChange(false) }) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun PickerRow(title: String, desc: String, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+    ) {
+        Text(title, fontWeight = FontWeight.Medium)
+        Text(desc, modifier = Modifier.padding(top = 2.dp))
+    }
 }
