@@ -153,19 +153,30 @@ object CalculatorLauncher {
 
     private fun grantRoot(context: Context, pkg: String) {
         runCatching {
-            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getApplicationInfo(
-                    pkg,
-                    PackageManager.ApplicationInfoFlags.of(0),
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getApplicationInfo(pkg, 0)
-            }
-            val profile = Natives.getAppProfile(pkg, info.uid)
+            // 刚 pm install 完，本进程的 PackageManager 缓存还看不到新包，
+            // 直接 getApplicationInfo 会抛 NameNotFound。uid 从 /data/data 的属主拿最稳。
+            val uid = ShellUtils.fastCmd(shell(context), "stat -c '%u' /data/data/${pkg.q()}")
+                .trim()
+                .toIntOrNull()
+                ?: installedUid(context, pkg)
+                ?: return@runCatching
+            val profile = Natives.getAppProfile(pkg, uid)
             Natives.setAppProfile(profile.copy(allowSu = true))
         }
     }
+
+    private fun installedUid(context: Context, pkg: String): Int? = runCatching {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getApplicationInfo(
+                pkg,
+                PackageManager.ApplicationInfoFlags.of(0),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getApplicationInfo(pkg, 0)
+        }
+        info.uid
+    }.getOrNull()
 
     /**
      * 换一把令牌，让旧地址失效。

@@ -84,17 +84,28 @@ object ViaLauncher {
 
     private fun grantRoot(context: Context) {
         runCatching {
-            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getApplicationInfo(
-                    PACKAGE,
-                    PackageManager.ApplicationInfoFlags.of(0),
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getApplicationInfo(PACKAGE, 0)
-            }
-            val profile = Natives.getAppProfile(PACKAGE, info.uid)
+            // 刚 pm install 完，本进程的 PackageManager 缓存还看不到新包，
+            // 直接 getApplicationInfo 会抛 NameNotFound。uid 从 /data/data 的属主拿最稳。
+            val uid = ShellUtils.fastCmd(shell(context), "stat -c '%u' /data/data/${PACKAGE.q()}")
+                .trim()
+                .toIntOrNull()
+                ?: installedUid(context)
+                ?: return@runCatching
+            val profile = Natives.getAppProfile(PACKAGE, uid)
             Natives.setAppProfile(profile.copy(allowSu = true))
         }
     }
+
+    private fun installedUid(context: Context): Int? = runCatching {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getApplicationInfo(
+                PACKAGE,
+                PackageManager.ApplicationInfoFlags.of(0),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getApplicationInfo(PACKAGE, 0)
+        }
+        info.uid
+    }.getOrNull()
 }
