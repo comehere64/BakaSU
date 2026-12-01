@@ -36,6 +36,12 @@ class KsuCliRepository(context: Context) {
     private companion object {
         const val TAG = "KsuCli"
         val MODULE_ID_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9._-]+$")
+
+        /** "size: <size>, hash: <hash>"，与 ksud debug get-sign 的输出逐字对齐。 */
+        val ACCEPTED_SIGNATURES: List<String> = buildList {
+            add("size: ${BuildConfig.KSU_SIGN_SIZE}, hash: ${BuildConfig.KSU_SIGN_HASH}")
+            add("size: 0x377, hash: d3469712b6214462764a1d8d3e5cbe1d6819a0b629791b9f4101867821f1df64")
+        }.distinct()
     }
 
     private val nativeLibraryDir = context.applicationInfo.nativeLibraryDir
@@ -166,13 +172,17 @@ class KsuCliRepository(context: Context) {
         return result
     }
 
+
     suspend fun isOfficialSignature(packageResourcePath: String): Boolean = withContext(Dispatchers.IO) {
         val shell = getRootShell()
         val out = shell.newJob()
             .add("${getKsuDaemonPath()} debug get-sign ${shellQuote(packageResourcePath)}")
             .to(ArrayList<String>(), null).exec().out
-        val expected = "size: ${BuildConfig.KSU_SIGN_SIZE}, hash: ${BuildConfig.KSU_SIGN_HASH}"
-        out.firstOrNull()?.trim().orEmpty() == expected
+        val actual = out.firstOrNull()?.trim().orEmpty()
+        // 认两个签名：本仓库构建时注入的（-PKSU_SIGN_SIZE/HASH，默认官方值），
+        // 以及 Baka-SU/BakaSU 官方那一套。内核侧只管接受谁的 APK，
+        // 这里只管「管理器自己是不是一串被认可的签名」，两者互不影响。
+        ACCEPTED_SIGNATURES.any { it == actual }
     }
 
     suspend fun getFeatureStatus(feature: String): String = withContext(Dispatchers.IO) {
