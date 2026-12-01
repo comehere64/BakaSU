@@ -490,10 +490,11 @@ fun SettingsPage(bottomPadding: Dp) {
                             SettingsSwitchWidget(
                                 icon = Icons.TwoTone.Calculate,
                                 title = "网页端入口",
-                                description = if (calc.installed)
+                                description = if (calc.installed) {
                                     "已安装，Via 双击主页 Logo 或计算器输入暗码进入"
-                                else
-                                    "把网页端入口藏进 Via 或计算器，开启后设置密码",
+                                } else {
+                                    "把网页端入口藏进 Via 或计算器，开启后设置密码"
+                                },
                                 checked = calc.installed,
                                 onCheckedChange = calc.onToggle,
                             )

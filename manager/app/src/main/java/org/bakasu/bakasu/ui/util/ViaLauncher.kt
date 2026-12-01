@@ -4,9 +4,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import com.topjohnwu.superuser.ShellUtils
+import java.io.File
 import org.bakasu.bakasu.Natives
 import org.bakasu.bakasu.data.shell.KsuCliRepository
-import java.io.File
 
 /**
  * 把网页端入口藏进 Via 浏览器。

@@ -1,12 +1,15 @@
 package org.bakasu.bakasu.ui.screen.main
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,8 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,17 +78,22 @@ fun rememberCalculatorLauncherState(): CalculatorLauncherState {
         onToggle = { enable ->
             if (enable) {
                 scope.launch {
-                    codeText = withContext(Dispatchers.IO) {
-                        CalculatorLauncher.readTriggerCode(context)
-                    }.ifEmpty { "1234" }
+                    codeText =
+                        withContext(Dispatchers.IO) {
+                            CalculatorLauncher.readTriggerCode(context)
+                        }.ifEmpty { "1234" }
                     dialogShown = true
                 }
             } else {
                 scope.launch {
                     busy = true
                     withContext(Dispatchers.IO) {
-                        if (CalculatorLauncher.isInstalled(context)) CalculatorLauncher.uninstall(context)
-                        if (ViaLauncher.isInstalled(context)) ViaLauncher.uninstall(context)
+                        if (CalculatorLauncher.isInstalled(context)) {
+                            CalculatorLauncher.uninstall(context)
+                        }
+                        if (ViaLauncher.isInstalled(context)) {
+                            ViaLauncher.uninstall(context)
+                        }
                         refresh()
                     }
                     busy = false
@@ -132,9 +141,10 @@ fun CalculatorCodeDialog(state: CalculatorLauncherState) {
                     onValueChange = { typed: String -> state.onCodeChange(typed.filter { it.isDigit() }) },
                     singleLine = true,
                     label = { Text("密码") },
-                    modifier = Modifier
-                        .padding(top = 12.dp)
-                        .fillMaxWidth(),
+                    modifier =
+                        Modifier
+                            .padding(top = 12.dp)
+                            .fillMaxWidth(),
                 )
             }
         },
@@ -149,32 +159,34 @@ fun LaunchTargetPickerDialog(state: CalculatorLauncherState) {
     if (!state.pickerShown) return
     AlertDialog(
         onDismissRequest = { state.onPickerShownChange(false) },
-        title = { Text("装到哪个入口") },
-        text = {
-            Column {
-                PickerRow("Via", "主页双击 Logo 进网页端（包名固定 mark.via）") {
-                    state.onPick(LaunchTarget.Via)
-                }
-                Spacer(Modifier.height(8.dp))
-                PickerRow("计算器", "输入暗码再按 = 进网页端（每次重装随机包名）") {
-                    state.onPick(LaunchTarget.Calculator)
-                }
-            }
-        },
         confirmButton = {},
         dismissButton = { TextButton(onClick = { state.onPickerShownChange(false) }) { Text("取消") } },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                PickerRow("Via") { state.onPick(LaunchTarget.Via) }
+                Spacer(Modifier.height(8.dp))
+                PickerRow("计算器") { state.onPick(LaunchTarget.Calculator) }
+            }
+        },
     )
 }
 
 @Composable
-private fun PickerRow(title: String, desc: String, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
+private fun PickerRow(title: String, onClick: () -> Unit) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .clickable(onClick = onClick)
+                .padding(vertical = 14.dp),
     ) {
-        Text(title, fontWeight = FontWeight.Medium)
-        Text(desc, modifier = Modifier.padding(top = 2.dp))
+        Text(
+            text = title,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleMedium,
+        )
     }
 }

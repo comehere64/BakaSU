@@ -59,55 +59,54 @@ object LauncherRenamer {
      * once, when the lengths differ, or when anything else goes wrong. The caller keeps using
      * the variant it was given then; a generated name is a nicety, not a prerequisite.
      */
-    fun rename(context: Context, source: File, target: File, from: String, to: String): Boolean =
-        runCatching {
-            require(from.length == to.length) { "包名长度必须保持不变" }
-            val fromBytes = from.toByteArray(StandardCharsets.UTF_16LE)
-            val toBytes = to.toByteArray(StandardCharsets.UTF_16LE)
+    fun rename(context: Context, source: File, target: File, from: String, to: String): Boolean = runCatching {
+        require(from.length == to.length) { "包名长度必须保持不变" }
+        val fromBytes = from.toByteArray(StandardCharsets.UTF_16LE)
+        val toBytes = to.toByteArray(StandardCharsets.UTF_16LE)
 
-            val work = File(target.parentFile, "${target.name}.work")
-            work.delete()
-            target.delete()
-            source.copyTo(work, overwrite = true)
-            val options = ZFileOptions().apply {
-                setAlignmentRule(
-                    AlignmentRules.compose(
-                        AlignmentRules.constantForSuffix(".arsc", 4),
-                        AlignmentRules.constantForSuffix(".so", 16384),
-                    ),
-                )
+        val work = File(target.parentFile, "${target.name}.work")
+        work.delete()
+        target.delete()
+        source.copyTo(work, overwrite = true)
+        val options = ZFileOptions().apply {
+            setAlignmentRule(
+                AlignmentRules.compose(
+                    AlignmentRules.constantForSuffix(".arsc", 4),
+                    AlignmentRules.constantForSuffix(".so", 16384),
+                ),
+            )
+        }
+        ZFile.openReadWrite(work, options).use { zip ->
+            for (name in NAMED_ENTRIES) {
+                val entry = zip.get(name) ?: return@runCatching false
+                val patched = replaceOnce(entry.read(), fromBytes, toBytes) ?: return@runCatching false
+                // The resource table has to stay uncompressed and 4-byte aligned: Android 11+
+                // refuses to install an APK whose resources.arsc is deflated.
+                zip.add(name, ByteArrayInputStream(patched), name != RESOURCE_TABLE)
             }
-            ZFile.openReadWrite(work, options).use { zip ->
-                for (name in NAMED_ENTRIES) {
-                    val entry = zip.get(name) ?: return@runCatching false
-                    val patched = replaceOnce(entry.read(), fromBytes, toBytes) ?: return@runCatching false
-                    // The resource table has to stay uncompressed and 4-byte aligned: Android 11+
-                    // refuses to install an APK whose resources.arsc is deflated.
-                    zip.add(name, ByteArrayInputStream(patched), name != RESOURCE_TABLE)
-                }
-                zip.update()
-            }
+            zip.update()
+        }
 
-            context.assets.open(KEYSTORE_ASSET).use { stream ->
-                val keystore = KeyStore.getInstance("PKCS12")
-                    .apply { load(stream, STORE_PASSWORD.toCharArray()) }
-                val key = keystore.getKey(KEY_ALIAS, KEY_PASSWORD.toCharArray()) as PrivateKey
-                val chain = keystore.getCertificateChain(KEY_ALIAS).map { it as X509Certificate }
-                ApkSigner.Builder(listOf(ApkSigner.SignerConfig.Builder(KEY_ALIAS, key, chain).build()))
-                    .setInputApk(work)
-                    .setOutputApk(target)
-                    // minSdk is 31, so v1 has nothing to do; v2 is what the assets ship with.
-                    .setV1SigningEnabled(false)
-                    .setV2SigningEnabled(true)
-                    .setV3SigningEnabled(true)
-                    .setMinSdkVersion(Build.VERSION_CODES.S)
-                    .build()
-                    .sign()
-            }
+        context.assets.open(KEYSTORE_ASSET).use { stream ->
+            val keystore = KeyStore.getInstance("PKCS12")
+                .apply { load(stream, STORE_PASSWORD.toCharArray()) }
+            val key = keystore.getKey(KEY_ALIAS, KEY_PASSWORD.toCharArray()) as PrivateKey
+            val chain = keystore.getCertificateChain(KEY_ALIAS).map { it as X509Certificate }
+            ApkSigner.Builder(listOf(ApkSigner.SignerConfig.Builder(KEY_ALIAS, key, chain).build()))
+                .setInputApk(work)
+                .setOutputApk(target)
+                // minSdk is 31, so v1 has nothing to do; v2 is what the assets ship with.
+                .setV1SigningEnabled(false)
+                .setV2SigningEnabled(true)
+                .setV3SigningEnabled(true)
+                .setMinSdkVersion(Build.VERSION_CODES.S)
+                .build()
+                .sign()
+        }
 
-            work.delete()
-            true
-        }.getOrDefault(false)
+        work.delete()
+        true
+    }.getOrDefault(false)
 
     private fun replaceOnce(data: ByteArray, from: ByteArray, to: ByteArray): ByteArray? {
         val at = indexOf(data, from)

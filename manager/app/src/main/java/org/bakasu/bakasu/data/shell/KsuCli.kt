@@ -172,7 +172,6 @@ class KsuCliRepository(context: Context) {
         return result
     }
 
-
     suspend fun isOfficialSignature(packageResourcePath: String): Boolean = withContext(Dispatchers.IO) {
         val shell = getRootShell()
         val out = shell.newJob()

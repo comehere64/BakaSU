@@ -4,9 +4,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import com.topjohnwu.superuser.ShellUtils
+import java.io.File
 import org.bakasu.bakasu.Natives
 import org.bakasu.bakasu.data.shell.KsuCliRepository
-import java.io.File
 
 /**
  * Manages the calculator that doubles as the way into the web UI.
@@ -119,8 +119,7 @@ object CalculatorLauncher {
     }.getOrDefault(false)
 
     /** The name generated at the last install, which is not the one the template carries. */
-    private fun remembered(context: Context): String? =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PREF_PACKAGE, null)
+    private fun remembered(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PREF_PACKAGE, null)
 
     private fun remember(context: Context, pkg: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()

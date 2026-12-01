@@ -99,7 +99,7 @@ pub fn ensure_stealth_rc() -> std::path::PathBuf {
 ///
 /// 用 `.`（source）在当前 shell 里执行，避免再多一层进程；同时把自身 comm 也改成
 /// 伪装名（让 shell 内建命令产生的子进程之外，主进程始终是伪装名）。
-#[cfg(target_os = "android")]
+#[cfg(all(test, target_os = "android"))]
 pub fn stealth_script_command(script: &std::path::Path, name: &str) -> String {
     let quoted = quote_sh(&script.display().to_string());
     format!(
@@ -108,7 +108,7 @@ pub fn stealth_script_command(script: &std::path::Path, name: &str) -> String {
     )
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(all(test, not(target_os = "android")))]
 pub fn stealth_script_command(script: &std::path::Path, _name: &str) -> String {
     format!(". {}", quote_sh(&script.display().to_string()))
 }

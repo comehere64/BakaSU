@@ -1016,6 +1016,7 @@ pub mod sha256_stream {
     }
 
     /// 一次性算（测试和小数据用）
+    #[cfg(test)]
     pub fn digest(data: &[u8]) -> [u8; 32] {
         let mut hasher = Sha256::new();
         hasher.update(data);
