@@ -70,11 +70,15 @@ object ViaLauncher {
             ShellUtils.fastCmd(shell(context), "rm -f ${STAGED_APK.q()} ${staged.absolutePath.q()}")
         }
 
-        val ok = output.contains("Success", ignoreCase = true)
-        if (ok) {
-            grantRoot(context)
+        // pm 的输出以 "Success" 结尾；"Failure [INSTALL_FAILED_...]" 之类一律算失败。
+        val ok = output.contains("Success", ignoreCase = true) &&
+            !output.contains("Failure", ignoreCase = true)
+        if (!ok) {
+            // 装不上的时候别把授权留给一个不存在的包。
+            return@runCatching false
         }
-        ok
+        grantRoot(context)
+        true
     }.getOrDefault(false)
 
     fun uninstall(context: Context): Boolean = runCatching {

@@ -3350,6 +3350,11 @@ fn persist_token(_token: &str) {}
 pub fn reset_token() -> Result<String> {
     let token = random_token();
     persist_token(&token);
+    // 也要换掉进程里那份：只写文件的话，正在跑的服务器仍然只认旧令牌，
+    // 而启动器读到的已经是新令牌 —— 两边对不上，页面进来一片 403。
+    if let Ok(mut slot) = TOKEN.lock() {
+        *slot = token.clone();
+    }
     log::info!("Web UI access token rotated");
     Ok(token)
 }
@@ -3402,28 +3407,33 @@ fn token_matches(candidate: &str) -> bool {
         return false;
     }
 
-    let accepted = TOKEN
-        .lock()
-        .map(|expected| !expected.is_empty() && candidate == expected.as_str())
-        .unwrap_or(false);
-    if accepted {
-        return true;
-    }
-
+    // 盘上的那份是权威：`ksud webui --reset-token` 是另一个进程，只改文件。
+    // 先比对文件再比对内存，旧令牌才不会因为「进程里还留着旧值」继续通行 ——
+    // 否则轮换令牌等于没轮换（泄漏的地址照样能进）。
     #[cfg(target_os = "android")]
     {
-        if let Some(fresh) = read_token_file(std::path::Path::new(defs::WEBUI_TOKEN_PATH))
-            && candidate == fresh
-        {
-            log::info!("Web UI token on disk changed; adopting the new one");
-            if let Ok(mut slot) = TOKEN.lock() {
-                *slot = fresh;
+        if let Some(disk) = read_token_file(std::path::Path::new(defs::WEBUI_TOKEN_PATH)) {
+            if candidate != disk {
+                return false;
+            }
+            let stale = TOKEN
+                .lock()
+                .map(|expected| *expected != disk)
+                .unwrap_or(false);
+            if stale {
+                log::info!("Web UI token on disk changed; adopting the new one");
+                if let Ok(mut slot) = TOKEN.lock() {
+                    *slot = disk;
+                }
             }
             return true;
         }
     }
 
-    false
+    TOKEN
+        .lock()
+        .map(|expected| !expected.is_empty() && candidate == expected.as_str())
+        .unwrap_or(false)
 }
 
 fn current_token() -> String {

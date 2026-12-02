@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -25,6 +26,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -138,7 +141,7 @@ fun CalculatorCodeDialog(state: CalculatorLauncherState) {
                 Text("在入口里输入这串数字就会打开网页管理器。只能填数字；留空表示用内置的默认值。")
                 OutlinedTextField(
                     value = state.codeText,
-                    onValueChange = { typed: String -> state.onCodeChange(typed.filter { it.isDigit() }) },
+                    onValueChange = { typed: String -> state.onCodeChange(typed.filter { it.isDigit() }.take(16)) },
                     singleLine = true,
                     label = { Text("密码") },
                     modifier =
@@ -153,22 +156,26 @@ fun CalculatorCodeDialog(state: CalculatorLauncherState) {
     )
 }
 
-/** 密码确认后的小窗：上面 Via，下面计算器。 */
+/** 密码确认后的小窗：上面 Via，下面计算器。点外面即取消，不占一行按钮。 */
 @Composable
 fun LaunchTargetPickerDialog(state: CalculatorLauncherState) {
     if (!state.pickerShown) return
-    AlertDialog(
+    Dialog(
         onDismissRequest = { state.onPickerShownChange(false) },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = { state.onPickerShownChange(false) }) { Text("取消") } },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                PickerRow("Via") { state.onPick(LaunchTarget.Via) }
-                Spacer(Modifier.height(8.dp))
-                PickerRow("计算器") { state.onPick(LaunchTarget.Calculator) }
-            }
-        },
-    )
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .width(150.dp)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.large)
+                    .padding(10.dp),
+        ) {
+            PickerRow("Via") { state.onPick(LaunchTarget.Via) }
+            Spacer(Modifier.height(6.dp))
+            PickerRow("计算器") { state.onPick(LaunchTarget.Calculator) }
+        }
+    }
 }
 
 @Composable
@@ -177,16 +184,16 @@ private fun PickerRow(title: String, onClick: () -> Unit) {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.medium)
+                .clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                 .clickable(onClick = onClick)
-                .padding(vertical = 14.dp),
+                .padding(vertical = 10.dp),
     ) {
         Text(
             text = title,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall,
         )
     }
 }

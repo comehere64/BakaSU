@@ -97,6 +97,13 @@ object CalculatorLauncher {
             }
         }
 
+        // 装失败就什么都别记：记住一个装不上的包名，下一次「关闭」会去卸一个不存在的名字，
+        // 而且还会白白轮换令牌、把网页端刚打开的地址作废。
+        val ok = output.contains("Success", ignoreCase = true)
+        if (!ok) {
+            return@runCatching false
+        }
+
         remember(context, pkg)
         ShellUtils.fastCmd(shell(context), "printf '%s\\n' ${pkg.q()} > ${PACKAGE_FILE.q()}")
         // The calculator starts the server through su, so authorise it up front: once the Manager
@@ -106,7 +113,7 @@ object CalculatorLauncher {
         rotateToken(context)
         ShellUtils.fastCmd(shell(context), "rm -f ${LEGACY_AUTOSTART.q()}")
 
-        !output.contains("Failure", ignoreCase = true)
+        true
     }.getOrDefault(false)
 
     fun uninstall(context: Context): Boolean = runCatching {
@@ -138,7 +145,7 @@ object CalculatorLauncher {
      * one baked into it at build time.
      */
     fun setTriggerCode(context: Context, code: String) {
-        val clean = code.filter { it.isDigit() }
+        val clean = code.filter { it.isDigit() }.take(16)
         runCatching {
             if (clean.isEmpty()) {
                 ShellUtils.fastCmd(shell(context), "rm -f ${TRIGGER_FILE.q()}")
