@@ -852,6 +852,7 @@ body.modal-open { overflow: hidden; }
     <div class="fm-editor-head">
       <div class="fm-editor-path" id="fmTermTitle">终端</div>
       <div class="fm-btns">
+        <button class="fm-btn" onclick="fmTermInterrupt()">中断</button>
         <button class="fm-btn danger" onclick="fmTermClose()">关闭</button>
       </div>
     </div>
@@ -4256,7 +4257,7 @@ async function fmRunQuick(path) {
   }
   if (!TERM.id) return;
   const command = fmRunCommand(path) + '\n';
-  fmTermPrint('$ ' + command);
+  if (!TERM.pty) fmTermPrint('$ ' + command);
   fmTermFollowTail();
   await fmTermSendRaw(command);
 }
@@ -4444,31 +4445,34 @@ function fmOpenFile(entry, arc, kind) {
 }
 
 // 执行分两种，按文件头判断（head+od 在 mksh/busybox 下都有）：
-//   · ELF（7f 45 4c 46）等二进制：只能原样执行。source 会把机器码当 shell 语法解析，
-//     直接报 "inaccessible or not found" / "syntax error" —— 上一版就是这么翻的。
-//   · 文本脚本：交给伪装名的 shell 执行（kworker 是 /system/bin/sh 的软链），
-//     脚本自己的 comm 就是 kworker，等于脚本进程本身隐身；
-//     而且它是独立进程，exit / set -e / 位置参数语义都正常，不会被 source 带坏。
-const KSU_STEALTH_SHELL = '/data/adb/ksu/bin/kworker';
+//   · ELF（7f 45 4c 46）等二进制：只能原样执行。
+//   · 文本脚本：交给伪装名的 shell 执行（kworker 是 /system/bin/sh 的软链）。
+// 这两条判断都收在 .webui_env 的 ksu_run 里 —— 网页端只发一行 `ksu_run '路径'`。
+//
+// 以前这里把整条 if/else 拼成一条三百多字符的长命令敲进 pty：mksh 的行编辑器
+// 会按终端宽度反复重画，屏幕上就是一坨 `<` 加退格；命令里还带 `&` 把脚本丢到
+// 后台，脚本一 `read` 就被 SIGTTIN 停住（`[1] + Stopped (tty input)`），菜单类
+// 安装脚本（驱动加载器那种）根本没法选。现在改成前台跑：read 直接读终端。
+// ksu_run 由 ksud 每次开终端前写进 .webui_env，pty 是交互式 shell 一定会 source 到。
 
 // 单引号包一层，内部的 ' 用 '\'' 断开：路径里有空格、$、括号、单引号都不会被拆开。
-// 以前这里只做了裸转义、外面没套引号，路径一带空格 head/od 就多接一个参数。
 function fmShq(value) {
   return `'${String(value).replace(/'/g, "'\\''")}'`;
 }
 
-function fmRunCommand(path) {
-  const q = fmShq(path);
-  // 跑完把整组杀干净：`cmd &` 起的作业在交互式 shell 里 pgid 就等于它的 pid，
-  // 脚本里 `nohup xxx &` / `xxx &` 出来的后台进程都挂在这个组里，
-  // 主进程退出后 kill -9 -<pgid> 一次全清，不留后台。
-  // 这里不能再套 setsid：作业里 setsid 自己就是组长，会 fork 一层再 exec，
-  // $! 拿到的是那层马上退出的中间进程 —— wait 立刻返回、kill 也打不到脚本，
-  // 输出全跑到提示符后面去。
-  const guarded = (cmd) => `${cmd} & p=$!; wait $p; kill -9 -$p 2>/dev/null`;
-  return `K=${KSU_STEALTH_SHELL}; [ -x "$K" ] || K=sh; ` +
-    `if [ "$(head -c 4 ${q} 2>/dev/null | od -An -tx1 | tr -d ' \\n')" = 7f454c46 ]; ` +
-    `then ${guarded(q)}; else ${guarded('"$K" ' + q)}; fi`;
+function fmRunCommand(path, others) {
+  const list = [path].concat(others || []).map(fmShq).join(' ');
+  if (TERM.pty) return `ksu_run ${list}`;
+  // 没有 PTY 时是管道模式，ENV 不会被 source，ksu_run 不存在；这里给一条
+  // 自足的等价命令（管道模式没有回显，长命令不会把屏幕刷乱）。
+  const shell = '/data/adb/ksu/bin/kworker';
+  const one = (p) => {
+    const q = fmShq(p);
+    return `if [ "$(head -c 4 ${q} 2>/dev/null | od -An -tx1 | tr -d ' \\n')" = 7f454c46 ]; ` +
+      `then ${q}; else "$K" ${q}; fi`;
+  };
+  return `K=${shell}; [ -x "$K" ] || K=/system/bin/sh; ` +
+    [path].concat(others || []).map(one).join('; ');
 }
 
 async function fmRunAs(entry) {
@@ -4477,7 +4481,7 @@ async function fmRunAs(entry) {
   await fmTermOpen(dir);
   if (!TERM.id) return;
   const command = fmRunCommand(entry.path) + '\n';
-  fmTermPrint('$ ' + command);
+  if (!TERM.pty) fmTermPrint('$ ' + command);
   await fmTermSendRaw(command);
 }
 
@@ -5246,6 +5250,12 @@ function fmTermFollowTail() {
   fmTermAtBottom = true;
 }
 
+// 前端没有真的终端按键，脚本卡在 read / 死循环时只能给一个 Ctrl-C。
+// \u0003 写进 pty 主端就等于用户在键盘上按了 Ctrl-C（前台进程组收 SIGINT）。
+function fmTermInterrupt() {
+  fmTermSendRaw('\u0003');
+}
+
 async function fmTermKill() {
   fmTermStopTimer();
   if (!TERM.id) return;
@@ -5272,8 +5282,9 @@ async function fmRun() {
 
   await fmTermOpen(cwd);
   if (!TERM.id) return;
-  const command = paths.map(fmRunCommand).join('\n') + '\n';
-  fmTermPrint('$ ' + command);
+  // 多选就一次性交给 ksu_run 依次跑（它自己 for 循环），一条命令，不分多行。
+  const command = fmRunCommand(paths[0], paths.slice(1)) + '\n';
+  if (!TERM.pty) fmTermPrint('$ ' + command);
   await fmTermSendRaw(command);
 }
 

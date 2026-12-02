@@ -485,7 +485,10 @@ fun SettingsPage(bottomPadding: Dp) {
 
                         // 网页端入口：放在「发送日志」下面、「动态管理器」上面。
                         // 开一次先设密码，再选把入口藏进 Via 还是计算器。
-                        item {
+                        //
+                        // 跟着内核走：首页都显示「未安装」了（没装 / 伪装开着），
+                        // 这一行也得一起消失，不能比卸载那些项还顽强。
+                        item(visible = homeState.systemStatus.isManager) {
                             val calc = rememberCalculatorLauncherState()
                             SettingsSwitchWidget(
                                 icon = Icons.TwoTone.Calculate,

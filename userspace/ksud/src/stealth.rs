@@ -79,9 +79,68 @@ pub fn ensure_stealth_rc() -> std::path::PathBuf {
     // 终端里每个 sh/bash/ash 都变成一个不存在的命令，报
     // `kworker: kworker: inaccessible or not found`，连普通脚本都跑不了。
     // 现在没软链就老老实实走 /system/bin/sh，功能优先。
+    //
+    // 运行脚本时拿它传 pgid：脚本跑完要按进程组把 nohup 出去的后台进程清掉。
+    let pgfile = crate::stealth::quote_sh(
+        &std::path::Path::new(crate::defs::WORKING_DIR)
+            .join(".webui-run.pg")
+            .display()
+            .to_string(),
+    );
+    let run = format!(
+        "ksu_run() {{\n\
+         \tif [ $# -lt 1 ]; then\n\
+         \t\techo '用法：ksu_run <脚本文件>...' >&2\n\
+         \t\treturn 2\n\
+         \tfi\n\
+         \tfor _ksu_f in \"$@\"; do\n\
+         \t\tif [ ! -f \"$_ksu_f\" ]; then\n\
+         \t\t\techo \"找不到文件：$_ksu_f\" >&2\n\
+         \t\t\tcontinue\n\
+         \t\tfi\n\
+         \t\t# 前台子 shell 跑：脚本里的 read / 菜单选择才拿得到键盘。\n\
+         \t\t# 放后台（cmd &）的话一 read 就吃 SIGTTIN，停在 Stopped (tty input)。\n\
+         \t\t# 顺手把自己的 pgid 记下来，跑完按组清掉脚本 nohup 出去的后台进程。\n\
+         \t\trm -f {pgfile}\n\
+         \t\t(\n\
+         \t\t\tsed 's/^.*) //' /proc/self/stat | cut -d' ' -f3 > {pgfile}\n\
+         \t\t\tif [ \"$(head -c 4 \"$_ksu_f\" 2>/dev/null | od -An -tx1 | tr -d ' \n')\" = 7f454c46 ]; then\n\
+         \t\t\t\t\"$_ksu_f\"\n\
+         \t\t\telif [ -x {link} ]; then\n\
+         \t\t\t\t{name} \"$_ksu_f\"\n\
+         \t\t\telse\n\
+         \t\t\t\t{SHELL_PATH} \"$_ksu_f\"\n\
+         \t\t\tfi\n\
+         \t\t)\n\
+         \t\t_ksu_pg=$(cat {pgfile} 2>/dev/null)\n\
+         \t\tif [ -n \"$_ksu_pg\" ] && [ \"$_ksu_pg\" != \"$(sed 's/^.*) //' /proc/self/stat | cut -d' ' -f3)\" ]; then\n\
+         \t\t\tkill -9 -\"$_ksu_pg\" 2>/dev/null\n\
+         \t\tfi\n\
+         \t\trm -f {pgfile}\n\
+         \tdone\n\
+         }}\n\
+",
+        pgfile = pgfile,
+        link = crate::stealth::quote_sh(&link.display().to_string()),
+        name = crate::stealth::quote_sh(STEALTH_NAME),
+        SHELL_PATH = crate::stealth::quote_sh(crate::defs::SHELL_PATH),
+    );
+
     let body = format!(
         "# 网页端终端 / su 会话自动 source 的启动文件（由 ksud 生成，别手改）\n\
          [ -f {ksurc} ] && . {ksurc}\n\
+         # 关掉行编辑器。\n\
+         #\n\
+         # 网页端是把整行一次性写进 pty 的，mksh 的行编辑器会用 `<` 加一串退格\n\
+         # 把超过终端宽度的长命令重画好几遍，屏幕上就成了一坨乱码；被重画的那行\n\
+         # 打到终端里也不好看。关掉之后由 tty 直接回显：长行就是简单换行。\n\
+         set +o emacs 2>/dev/null || true\n\
+         # 「文件管理器 → 执行」的统一入口。\n\
+         #\n\
+         # 以前网页端把整条 if/else（判 ELF 头、选解释器）敲进终端，命令有三百多\n\
+         # 字符；现在这条路只有 ksu_run 加一个路径。脚本在前台跑，`read` 这类交互\n\
+         # 才能拿到键盘（放后台会被 SIGTTIN 停成 Stopped (tty input)）。\n\
+         {run}\
          if [ -x {link} ]; then\n\
          \talias sh={name}\n\
          \talias ash={name}\n\
@@ -90,6 +149,7 @@ pub fn ensure_stealth_rc() -> std::path::PathBuf {
         ksurc = crate::stealth::quote_sh(crate::defs::KSURC_PATH),
         link = crate::stealth::quote_sh(&link.display().to_string()),
         name = crate::stealth::quote_sh(STEALTH_NAME),
+        run = run,
     );
     if std::fs::read_to_string(&rc).ok().as_deref() != Some(body.as_str()) {
         let _ = std::fs::create_dir_all(crate::defs::WORKING_DIR);
