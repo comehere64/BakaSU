@@ -23,11 +23,29 @@ const BUFFER_CAP: usize = 256 * 1024;
 #[cfg(target_os = "android")]
 const ROOT_SHELL_PATH: &str = "/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin";
 
+/// 把 `BINARY_DIR` 拼到 PATH 最前面。
+///
+/// 不能直接 `format!("{}{}", BINARY_DIR, ROOT_SHELL_PATH)`：BINARY_DIR 自带
+/// 尾斜杠（`.../bin/`），ROOT_SHELL_PATH 又以 `/` 开头，拼出来是
+/// `.../bin//product/bin:...` —— 第一段整个变成一个不存在的路径，`.../bin`
+/// 根本没进 PATH。终端里 alias 的 `kworker` 因此永远解析不到，
+/// 敲 `sh`、或者脚本里一句 `sh xxx`，报的就是
+/// `kworker: kworker: inaccessible or not found`。
+fn join_path(binary_dir: &str, rest: &str) -> String {
+    let head = binary_dir.trim_end_matches('/');
+    let tail = rest.trim_start_matches(':');
+    match (head.is_empty(), tail.is_empty()) {
+        (true, _) => tail.to_string(),
+        (false, true) => head.to_string(),
+        (false, false) => format!("{head}:{tail}"),
+    }
+}
+
 #[cfg(target_os = "android")]
 fn shell_env(dir: &str) -> Vec<(String, String)> {
     // 把 BINARY_DIR 放到 PATH 最前面：伪装名的 shell 链接放在那里，
     // alias 里的 `kworker` 才解析得到。
-    let path = format!("{}{}", crate::defs::BINARY_DIR, ROOT_SHELL_PATH);
+    let path = join_path(crate::defs::BINARY_DIR, ROOT_SHELL_PATH);
     // ENV 让 mksh 在交互式启动时 source 它——里面把 sh/bash/ash alias 到伪装名。
     let rc = crate::stealth::ensure_stealth_rc();
     vec![
@@ -196,6 +214,19 @@ fn spawn_pty(dir: &str) -> Result<Box<Pty>> {
         {
             return Err(std::io::Error::last_os_error()).with_context(|| "openpty 失败");
         }
+
+        // 给 pty 一个像样的窗口尺寸。
+        //
+        // openpty 的 winsize 传 NULL 时，从端是 0x0，mksh 的行编辑器就按
+        // COLUMNS=0 排版：网页端输入一条长命令，屏幕上会被它反复重绘成一堆
+        // `<` 加退格符，看着像乱码，日志也读不了。
+        let ws = libc::winsize {
+            ws_row: 24,
+            ws_col: 80,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        };
+        libc::ioctl(master, libc::TIOCSWINSZ as _, &raw const ws);
 
         let mut fds = [0 as libc::c_int; 2];
         if libc::pipe(fds.as_mut_ptr()) != 0 {
@@ -452,6 +483,36 @@ mod tests {
             eprintln!("skipping: no `sh` on this host");
             false
         }
+    }
+
+    /// PATH 的第一段必须真的是 BINARY_DIR，而不是拼坏的 `bin//product/bin`。
+    #[test]
+    fn path_puts_binary_dir_first_and_keeps_it_whole() {
+        let path = join_path(
+            "/data/adb/ksu/bin/",
+            "/product/bin:/apex/com.android.runtime/bin:/system/bin",
+        );
+        assert_eq!(
+            path,
+            "/data/adb/ksu/bin:/product/bin:/apex/com.android.runtime/bin:/system/bin"
+        );
+        let dirs: Vec<&str> = path.split(':').collect();
+        assert!(
+            dirs.contains(&"/data/adb/ksu/bin"),
+            "BINARY_DIR 没进 PATH: {dirs:?}"
+        );
+        // 每段都得是干净路径，不能出现空段或双斜杠拼法。
+        for dir in dirs {
+            assert!(dir.starts_with('/'), "PATH 段不像路径: {dir:?}");
+            assert!(!dir.contains("//"), "PATH 段里有双斜杠: {dir:?}");
+        }
+    }
+
+    #[test]
+    fn path_join_handles_empty_sides() {
+        assert_eq!(join_path("/bin/", ""), "/bin");
+        assert_eq!(join_path("", "/system/bin"), "/system/bin");
+        assert_eq!(join_path("", ""), "");
     }
 
     fn read_until(id: u32, needle: &str) -> String {

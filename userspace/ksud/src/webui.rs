@@ -881,7 +881,6 @@ fn get_features() -> Result<Vec<FeatureState>> {
 }
 
 #[cfg(target_os = "android")]
-#[cfg(target_os = "android")]
 fn label_from_apk_path(apk_path: &str) -> Option<String> {
     let file = std::fs::File::open(apk_path).ok()?;
     let label = crate::apkparser::extract_label(file)?;

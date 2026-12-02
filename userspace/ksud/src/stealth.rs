@@ -72,13 +72,23 @@ pub fn ensure_stealth_rc() -> std::path::PathBuf {
     use std::io::Write;
 
     let rc = std::path::Path::new(crate::defs::WORKING_DIR).join(".webui_env");
+    let link = std::path::Path::new(crate::defs::BINARY_DIR).join(STEALTH_NAME);
+    // alias 挂在"软链真的存在且可执行"这个条件里。
+    //
+    // 以前是无条件写 alias sh=kworker：软链要是没建出来（/data/adb 只读之类），
+    // 终端里每个 sh/bash/ash 都变成一个不存在的命令，报
+    // `kworker: kworker: inaccessible or not found`，连普通脚本都跑不了。
+    // 现在没软链就老老实实走 /system/bin/sh，功能优先。
     let body = format!(
-        "# 网页端终端 / su 会话自动 source 的启动文件（由 mtkd 生成，别手改）\n\
+        "# 网页端终端 / su 会话自动 source 的启动文件（由 ksud 生成，别手改）\n\
          [ -f {ksurc} ] && . {ksurc}\n\
-         alias sh={name}\n\
-         alias ash={name}\n\
-         alias bash={name}\n",
+         if [ -x {link} ]; then\n\
+         \talias sh={name}\n\
+         \talias ash={name}\n\
+         \talias bash={name}\n\
+         fi\n",
         ksurc = crate::stealth::quote_sh(crate::defs::KSURC_PATH),
+        link = crate::stealth::quote_sh(&link.display().to_string()),
         name = crate::stealth::quote_sh(STEALTH_NAME),
     );
     if std::fs::read_to_string(&rc).ok().as_deref() != Some(body.as_str()) {

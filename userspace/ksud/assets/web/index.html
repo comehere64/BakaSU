@@ -4451,13 +4451,21 @@ function fmOpenFile(entry, arc, kind) {
 //     而且它是独立进程，exit / set -e / 位置参数语义都正常，不会被 source 带坏。
 const KSU_STEALTH_SHELL = '/data/adb/ksu/bin/kworker';
 
+// 单引号包一层，内部的 ' 用 '\'' 断开：路径里有空格、$、括号、单引号都不会被拆开。
+// 以前这里只做了裸转义、外面没套引号，路径一带空格 head/od 就多接一个参数。
+function fmShq(value) {
+  return `'${String(value).replace(/'/g, "'\\''")}'`;
+}
+
 function fmRunCommand(path) {
-  const q = String(path).replace(/'/g, "'\\''");
-  // 跑完把整组杀干净。
-  //   setsid 让脚本自成会话，pgid 就等于它的 pid；
-  //   脚本里 `nohup xxx &` / `xxx &` 出来的后台进程都挂在这个组里，
-  //   主进程退出后 kill -9 -<pgid> 一次全清，不留后台。
-  const guarded = (cmd) => `setsid ${cmd} & p=$!; wait $p; kill -9 -$p 2>/dev/null`;
+  const q = fmShq(path);
+  // 跑完把整组杀干净：`cmd &` 起的作业在交互式 shell 里 pgid 就等于它的 pid，
+  // 脚本里 `nohup xxx &` / `xxx &` 出来的后台进程都挂在这个组里，
+  // 主进程退出后 kill -9 -<pgid> 一次全清，不留后台。
+  // 这里不能再套 setsid：作业里 setsid 自己就是组长，会 fork 一层再 exec，
+  // $! 拿到的是那层马上退出的中间进程 —— wait 立刻返回、kill 也打不到脚本，
+  // 输出全跑到提示符后面去。
+  const guarded = (cmd) => `${cmd} & p=$!; wait $p; kill -9 -$p 2>/dev/null`;
   return `K=${KSU_STEALTH_SHELL}; [ -x "$K" ] || K=sh; ` +
     `if [ "$(head -c 4 ${q} 2>/dev/null | od -An -tx1 | tr -d ' \\n')" = 7f454c46 ]; ` +
     `then ${guarded(q)}; else ${guarded('"$K" ' + q)}; fi`;
