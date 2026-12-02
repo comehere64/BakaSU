@@ -82,9 +82,23 @@ object ViaLauncher {
     }.getOrDefault(false)
 
     fun uninstall(context: Context): Boolean = runCatching {
+        // 先撤授权：uid 会被同名新包复用，allowlist 里留着一条就等于
+        // 谁抢到 mark.via 这个名字，谁都能直接拿到 root。
+        revokeRoot(context)
         val output = ShellUtils.fastCmd(shell(context), "pm uninstall ${PACKAGE.q()}")
         output.contains("Success", ignoreCase = true)
     }.getOrDefault(false)
+
+    private fun revokeRoot(context: Context) {
+        runCatching {
+            val uid = ShellUtils.fastCmd(shell(context), "stat -c '%u' /data/data/${PACKAGE.q()}")
+                .trim()
+                .toIntOrNull()
+                ?: return@runCatching
+            val profile = Natives.getAppProfile(PACKAGE, uid)
+            Natives.setAppProfile(profile.copy(allowSu = false))
+        }
+    }
 
     private fun grantRoot(context: Context) {
         runCatching {

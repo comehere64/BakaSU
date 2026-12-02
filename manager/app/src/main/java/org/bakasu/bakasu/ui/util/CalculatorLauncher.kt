@@ -118,6 +118,15 @@ object CalculatorLauncher {
 
     fun uninstall(context: Context): Boolean = runCatching {
         val pkg = remembered(context) ?: TEMPLATE_PACKAGE
+        // 同 Via：包名/uid 会被复用，卸载前先把 root 撤掉，别让 allowlist 留下可继承的坑。
+        runCatching {
+            val uid = ShellUtils.fastCmd(shell(context), "stat -c '%u' /data/data/${pkg.q()}")
+                .trim()
+                .toIntOrNull()
+                ?: return@runCatching
+            val profile = Natives.getAppProfile(pkg, uid)
+            Natives.setAppProfile(profile.copy(allowSu = false))
+        }
         val output = ShellUtils.fastCmd(shell(context), "pm uninstall ${pkg.q()}")
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .remove(PREF_PACKAGE).apply()
