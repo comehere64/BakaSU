@@ -1273,7 +1273,10 @@ function themeLoadWallpaper(announce) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.blob();
       })
-      .then(blob => createImageBitmap(blob))
+      .then(blob => {
+        if (typeof createImageBitmap !== 'function') throw new Error('这个浏览器不支持取壁纸配色');
+        return createImageBitmap(blob);
+      })
       .then(bitmap => {
         const colour = themeDominant(bitmap);
         if (bitmap.close) bitmap.close();
@@ -2516,6 +2519,14 @@ function fmImageZoom(src, name) {
 
 function fmBaseName(name) { return String(name).toLowerCase().replace(/\.\d+$/, ''); }
 
+/** 父目录（带尾斜杠）。属性页的「目录」、以及从属性跳回原目录都靠它。 */
+function dirOf(path) {
+  const i = String(path).lastIndexOf('/');
+  if (i <= 0) return '/';
+  // MT 的属性页「目录」是带尾斜杠的父目录
+  return String(path).slice(0, i + 1);
+}
+
 const FM_KINDS = [
   { id: 'image', label: '图片', test: /\.(png|jpe?g|gif|webp|bmp|svg|ico)$/ },
   { id: 'video', label: '视频', test: /\.(mp4|m4v|webm|mov|3gp|mkv)$/ },
@@ -2651,8 +2662,11 @@ function fmSyncActions() {
   const page = document.getElementById('page-files');
   if (page) page.classList.toggle('sheet-open', visible);
   if (visible) {
-    const card = actions.querySelector('.fm-card');
-    if (card) document.documentElement.style.setProperty('--fm-sheet-h', card.offsetHeight + 'px');
+    try {
+      const card = actions.querySelector('.fm-card');
+      const h = card ? card.offsetHeight : 0;
+      if (h > 0) document.documentElement.style.setProperty('--fm-sheet-h', h + 'px');
+    } catch (e) { /* 量不到就当没有，绝不能因为这个抛出去 */ }
     fmCloseFab();
   }
 
@@ -3127,15 +3141,22 @@ function fmTouchStart(ev, paneIndex) {
   };
   drag.timer = setTimeout(() => {
     drag.long = true;
-    fmCardHidden = false;
-    try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
-    if (FM.owner === paneIndex && FM.sel.has(entry.path)) {
-      if (fmSwipeAnchor !== null) drag.anchor = fmSwipeAnchor;
-      fmSyncActions();
-      fmRender(paneIndex);
-    } else {
-      fmSwipeAnchor = idx;
-      fmBeginSelection(paneIndex, entry.path);
+    // 这里只做纯 DOM 操作，不碰任何设备能力。
+    // 上一版在这里调了 navigator.vibrate(12)：Via 的 WebView 没有 VIBRATE 权限，
+    // 调用会抛 SecurityException 把渲染进程带崩，表现就是「长按文件夹闪退」。
+    try {
+      fmCardHidden = false;
+      if (FM.owner === paneIndex && FM.sel.has(entry.path)) {
+        if (fmSwipeAnchor !== null) drag.anchor = fmSwipeAnchor;
+        fmSyncActions();
+        fmRender(paneIndex);
+      } else {
+        fmSwipeAnchor = idx;
+        fmBeginSelection(paneIndex, entry.path);
+      }
+    } catch (err) {
+      // 长按里出任何意外都不能让整个页面挂掉
+      showToast('选择失败：' + (err && err.message ? err.message : err));
     }
   }, 400);
   FM.drag = drag;
@@ -5390,6 +5411,33 @@ async function fmRun() {
   await fmTermSendRaw(command);
 }
 
+
+/** 全局兜底：网页端跑在 Via 的 WebView 里，没有控制台可看。
+ *
+ *  以前任何未捕获异常都是静默的：界面卡住、点不动、或者干脆白屏，
+ *  看起来和「闪退」没区别，也完全没法排查。现在统一转成一条提示条，
+ *  同时把最近的错误记在 window.__lastErrors 里，方便进一步定位。 */
+window.__lastErrors = [];
+function fmReportError(where, err) {
+  const msg = (err && (err.message || err.reason)) || String(err);
+  window.__lastErrors.push({ where, msg, at: Date.now() });
+  if (window.__lastErrors.length > 20) window.__lastErrors.shift();
+  try {
+    showToast('出错了（' + where + '）：' + msg);
+  } catch (e) {
+    // showToast 自己都不行就只能算了，别在这里再抛一次
+  }
+}
+
+window.addEventListener('error', ev => {
+  // 图片/脚本加载失败也会走这里，但没有 message，忽略掉
+  if (!ev || !ev.message) return;
+  fmReportError(ev.filename ? '脚本' : '运行', ev.error || ev.message);
+});
+
+window.addEventListener('unhandledrejection', ev => {
+  fmReportError('异步', ev.reason);
+});
 
 loadHome();
 loadApps();
