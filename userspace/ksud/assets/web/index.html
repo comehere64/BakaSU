@@ -369,6 +369,8 @@ body.modal-open { overflow: hidden; }
     .fm-count { flex: 0 0 auto; min-width: 24px; padding: 2px 7px; border-radius: 8px; background: var(--bg-tertiary); color: var(--text-secondary); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
     .fm-count:empty { display: none; }
     .fm-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    /* 选择抽屉升起时，列表底部留出等同高度，保证最后一行也能滚出来点到 */
+    #page-files.sheet-open .fm-list { padding-bottom: var(--fm-sheet-h, 0px); }
     .fm-list, .fm-actions .fm-card, .fm-term-out { scrollbar-width: thin; scrollbar-color: var(--text-tertiary) transparent; }
     .fm-list::-webkit-scrollbar, .fm-actions .fm-card::-webkit-scrollbar, .fm-term-out::-webkit-scrollbar { width: 5px; height: 5px; }
     .fm-list::-webkit-scrollbar-track, .fm-actions .fm-card::-webkit-scrollbar-track, .fm-term-out::-webkit-scrollbar-track { background: transparent; }
@@ -401,14 +403,21 @@ body.modal-open { overflow: hidden; }
     .fm-pull { flex: 0 0 auto; height: 0; overflow: hidden; transition: height 0.2s ease; font-size: 11px; color: var(--text-secondary); text-align: center; line-height: 26px; }
     .fm-pull.show { height: 26px; }
     .fm-pull.spin { color: var(--accent); }
-    .fm-actions { position: fixed; inset: 0; z-index: 150; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.4); }
-    .fm-actions.show { display: flex; animation: fmFadeIn 0.18s ease-out; }
-    .fm-actions .fm-card { width: min(94vw, 440px); max-height: 80vh; overflow-y: auto; background: var(--bg-secondary); border-radius: 24px; padding: 16px; box-shadow: var(--shadow-lg); }
-    .fm-actions.show .fm-card { animation: fmCardIn 0.26s cubic-bezier(0.22, 0.9, 0.32, 1.15); }
+    /* 选择栏是「底部抽屉」，不是全屏弹窗：
+       以前 inset:0 + 居中卡片，列表被整个盖住 —— 全选之后想单独取消一两个文件，
+       手指根本够不到那些行。现在遮罩完全透明且 pointer-events:none，只有卡片自己
+       接点击，列表照常能点（点已选中的行就是取消它）。 */
+    .fm-actions { position: fixed; inset: 0; z-index: 150; display: none; align-items: flex-end; justify-content: center; padding: 0; background: transparent; pointer-events: none; }
+    .fm-actions.show { display: flex; animation: fmFadeIn 0.16s ease-out; }
+    .fm-actions .fm-card { pointer-events: auto; width: min(100%, 600px); max-height: 46vh; overflow-y: auto; background: var(--bg-secondary); border-radius: 20px 20px 0 0; padding: 14px 14px calc(14px + var(--safe-bottom)); box-shadow: 0 -8px 32px rgba(0,0,0,0.28); border-top: 0.5px solid var(--border); }
+    .fm-actions.show .fm-card { animation: fmSheetIn 0.24s cubic-bezier(0.22, 0.9, 0.32, 1.05); }
+    @keyframes fmSheetIn { from { transform: translateY(100%); } to { transform: none; } }
     .fm-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 0 2px; }
     .fm-card-x { flex: 0 0 auto; width: 32px; height: 32px; border: none; border-radius: 50%; background: var(--bg-tertiary); color: var(--text-secondary); display: flex; align-items: center; justify-content: center; cursor: pointer; }
     .fm-card-x svg { width: 18px; height: 18px; }
-    .fm-actions .fm-sel { font-size: 16px; font-weight: 700; color: var(--text-primary); margin: 0; }
+    .fm-actions .fm-sel { font-size: 16px; font-weight: 700; color: var(--text-primary); margin: 0; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 4px 6px 4px 0; border-radius: 10px; }
+    .fm-actions .fm-sel:active { opacity: 0.6; }
+    .fm-sel-go { font-size: 13px; font-weight: 600; color: var(--accent); }
     .fm-actions .fm-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
     .fm-actions .fm-btn { min-height: 46px; font-size: 15px; border-radius: 12px; }
     .fm-actions.arc .fs-only { display: none; }
@@ -456,6 +465,8 @@ body.modal-open { overflow: hidden; }
     .fm-pick.show { display: flex; }
     .fm-pick-text { flex: 1; font-weight: 600; }
     .fm-pick .fm-btn { background: rgba(255,255,255,0.24); color: #fff; }
+    .fm-pick .fm-sel { color: #fff; cursor: pointer; }
+    .fm-pick .fm-sel-go { color: rgba(255,255,255,0.85); }
     .fm-row.pickable .fm-name { color: var(--accent); font-weight: 600; }
     .fm-btns { display: flex; flex-wrap: wrap; gap: 8px; }
     .fm-btn { flex: 0 0 auto; min-height: var(--control-height); padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: var(--control-radius); background: var(--btn-bg); color: var(--text-primary); font-size: var(--control-font); font-family: inherit; cursor: pointer; }
@@ -494,27 +505,23 @@ body.modal-open { overflow: hidden; }
     .fm-field input[type=text] { flex: 1 1 auto; min-width: 0; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-tertiary); color: var(--text-primary); font-size: 13px; }
     .fm-presets { display: flex; gap: 6px; margin: 0 0 10px 76px; flex-wrap: wrap; }
     .fm-props { font-size: 12px; color: var(--text-secondary); line-height: 1.7; word-break: break-all; }
-    .fm-kv-wrap { display: flex; flex-direction: column; gap: 1px; }
-    .fm-kv { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0; border-bottom: 1px solid var(--border); }
-    .fm-kv:last-child { border-bottom: 0; }
-    .fm-kv-k { flex: 0 0 auto; min-width: 92px; max-width: 40%; color: var(--text-tertiary); font-size: 12px; }
-    .fm-kv-v { flex: 1 1 auto; min-width: 0; color: var(--text-primary); font-size: 12px; word-break: break-all; }
-    .fm-kv-sec { margin: 12px 0 4px; font-size: 11px; font-weight: 600; color: var(--text-secondary); letter-spacing: .04em; }
-    .fm-kv-sec:first-child { margin-top: 0; }
-    .fm-mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
-    .fm-dim { color: var(--text-tertiary); font-size: 11px; }
     .fm-chk { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-secondary); }
-    .fm-hash { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-    .fm-hash-out { margin-top: 8px; font-size: 12px; word-break: break-all; color: var(--text-primary); }
     /* ---- MT 管理器风格的属性面板 ---- */
     .mt-attr { display: flex; flex-direction: column; }
-    .mt-row { display: flex; gap: 12px; align-items: flex-start; padding: 7px 0; }
+    .mt-row { display: flex; gap: 12px; align-items: center; padding: 11px 0; }
     .mt-k { flex: 0 0 auto; min-width: 76px; color: var(--text-secondary); font-size: 13px; }
     .mt-v { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--text-primary); word-break: break-all; }
-    .mt-dim { color: var(--text-tertiary); font-size: 12px; }
+    .mt-dim { color: var(--text-tertiary); font-size: 12px; white-space: nowrap; }
     .mt-gap { height: 10px; }
     .mt-tap { cursor: pointer; }
     .mt-tap:active { opacity: .6; }
+    /* 能点的行右边给个箭头：光看文字分不出这行到底能不能点 */
+    .mt-tap .mt-v { display: flex; align-items: center; gap: 8px; }
+    .mt-tap .mt-v::after { content: '›'; margin-left: auto; padding-left: 6px; color: var(--text-tertiary); font-size: 17px; line-height: 1; }
+    .mt-sel-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+    .mt-sel-item:last-child { border-bottom: 0; }
+    .mt-sel-name { flex: 1 1 auto; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mt-sel-x { flex: 0 0 auto; border: 0; background: var(--bg-tertiary); color: var(--danger); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-family: inherit; cursor: pointer; }
     .mt-foot { display: flex; justify-content: flex-end; gap: 22px; margin-top: 16px; }
     .mt-link { background: none; border: 0; padding: 6px 2px; color: var(--accent); font-size: 14px; cursor: pointer; }
     .mt-kv-mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; color: var(--text-primary); }
@@ -784,8 +791,8 @@ body.modal-open { overflow: hidden; }
     <div class="fm-actions" id="fmActions">
       <div class="fm-card">
       <div class="fm-card-head">
-        <div class="fm-sel" id="fmSel">已选 0 项</div>
-        <button class="fm-card-x" onclick="fmClearSel()" aria-label="取消选择">
+        <div class="fm-sel" id="fmSel" onclick="fmSelListDialog()"><span class="fm-sel-n">已选 0 项</span><span class="fm-sel-go">查看</span></div>
+        <button class="fm-card-x" onclick="fmClearSel()" aria-label="退出选择">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -804,8 +811,7 @@ body.modal-open { overflow: hidden; }
         <button class="fm-btn fs-only" onclick="fmAttr()">属性</button>
         <button class="fm-btn fs-only" onclick="fmRename()">重命名</button>
         <button class="fm-btn danger" onclick="fmDelete()">删除</button>
-        <button class="fm-btn" onclick="fmSelectAll()">全选</button>
-        <button class="fm-btn" onclick="fmClearSel()">取消</button>
+        <button class="fm-btn" id="fmSelectAllBtn" onclick="fmToggleSelectAll()">全选</button>
       </div>
       </div>
     </div>
@@ -813,14 +819,14 @@ body.modal-open { overflow: hidden; }
     <div class="fm-actions" id="fmPickActions">
       <div class="fm-card">
       <div class="fm-card-head">
-        <div class="fm-sel" id="fmPickSel">已选 0 项</div>
-        <button class="fm-card-x" onclick="fmClearSel()" aria-label="取消选择">
+        <div class="fm-sel" id="fmPickSel" onclick="fmSelListDialog()"><span class="fm-sel-n">已选 0 项</span><span class="fm-sel-go">查看</span></div>
+        <button class="fm-card-x" onclick="fmClearSel()" aria-label="退出选择">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
       <div class="fm-btns">
         <button class="fm-btn primary" onclick="fmPickInstall()">确定 · 全部刷入</button>
-        <button class="fm-btn" onclick="fmClearSel()">清空选择</button>
+        <button class="fm-btn" onclick="fmSelListDialog()">查看已选</button>
       </div>
       </div>
     </div>
@@ -2631,11 +2637,24 @@ function fmCloseFab() {
 }
 
 function fmSyncActions() {
-  document.getElementById('fmSel').textContent = `已选 ${FM.sel.size} 项`;
+  // 只换数字，别用 textContent 整个重写 —— 里面还有「查看」那个提示节点。
+  const selEl = document.getElementById('fmSel');
+  if (selEl) {
+    const count = selEl.querySelector('.fm-sel-n');
+    if (count) count.textContent = `已选 ${FM.sel.size} 项`;
+    else selEl.textContent = `已选 ${FM.sel.size} 项`;
+  }
   const actions = document.getElementById('fmActions');
   const showCard = FM.sel.size > 0 && !FM.pick;
-  actions.classList.toggle('show', showCard && !fmCardHidden);
-  if (showCard) fmCloseFab();
+  const visible = showCard && !fmCardHidden;
+  actions.classList.toggle('show', visible);
+  const page = document.getElementById('page-files');
+  if (page) page.classList.toggle('sheet-open', visible);
+  if (visible) {
+    const card = actions.querySelector('.fm-card');
+    if (card) document.documentElement.style.setProperty('--fm-sheet-h', card.offsetHeight + 'px');
+    fmCloseFab();
+  }
 
   const has = FM.sel.size > 0;
   const selected = Array.from(FM.sel).map(p => p.toLowerCase());
@@ -2698,6 +2717,14 @@ function fmSyncActions() {
     if (scripts) {
       quickBtn.textContent = Array.from(FM.sel).every(fmQuickHas) ? '移出便捷执行' : '加入便捷执行';
     }
+  }
+
+  // 全选按钮按当前状态换文案：全选中了就是「取消全选」，不然点了没有任何反馈。
+  const selectAllBtn = document.getElementById('fmSelectAllBtn');
+  if (selectAllBtn && FM.owner >= 0) {
+    const entries = FM.panes[FM.owner].entries;
+    const allPicked = entries.length > 0 && entries.every(e => FM.sel.has(e.path));
+    selectAllBtn.textContent = allPicked ? '取消全选' : '全选';
   }
   fmSyncPick();
 }
@@ -2821,7 +2848,12 @@ function fmSyncPick() {
   const bar = document.getElementById('fmPickActions');
   if (!bar) return;
   bar.classList.toggle('show', !!FM.pick && FM.sel.size > 0 && !fmCardHidden);
-  document.getElementById('fmPickSel').textContent = `已选 ${FM.sel.size} 项`;
+  const pickEl = document.getElementById('fmPickSel');
+  if (pickEl) {
+    const n = pickEl.querySelector('.fm-sel-n');
+    if (n) n.textContent = `已选 ${FM.sel.size} 项`;
+    else pickEl.textContent = `已选 ${FM.sel.size} 项`;
+  }
 }
 
 function fmPickEnd() {
@@ -2957,7 +2989,10 @@ let fmCardHidden = false;
 function fmSwipeSelect(paneIndex, idx) {
   const entries = FM.panes[paneIndex].entries;
   if (!entries[idx]) return;
-  fmCardHidden = true;
+  // 以前这里 fmCardHidden = true 是「划的时候先别挡着」，但划完从来不还原，
+  // 结果侧滑选中一个文件之后底部操作栏永远不出现，等于没有按钮可用。
+  // 现在只在拖动过程中藏，手指一松就恢复。
+  fmCardHidden = false;
   if (FM.owner !== paneIndex || FM.sel.size === 0) {
     fmSwipeAnchor = idx;
     fmBeginSelection(paneIndex, entries[idx].path);
@@ -2985,8 +3020,69 @@ function fmClearSel() {
 function fmSelectAll() {
   const paneIndex = FM.owner >= 0 ? FM.owner : FM.lastPane;
   FM.owner = paneIndex; FM.selecting = true;
+  fmCardHidden = false;
   FM.panes[paneIndex].entries.forEach(e => FM.sel.add(e.path));
   fmSyncActions(); fmRenderAll();
+}
+
+/** 全选 ⇄ 取消全选。
+ *
+ *  以前只有「全选」，点完就再也回不去：按钮还在原位写着「全选」，
+ *  点了也看不出变化（全选本来就是全选）。现在按当前状态换文案和行为。 */
+function fmToggleSelectAll() {
+  const paneIndex = FM.owner >= 0 ? FM.owner : FM.lastPane;
+  const entries = FM.panes[paneIndex].entries;
+  const all = entries.length > 0 && entries.every(e => FM.sel.has(e.path));
+  if (all) {
+    fmClearSel();
+    return;
+  }
+  fmSelectAll();
+}
+
+/** 已选清单：全选了几十上百项之后，能一眼看完、也能逐项剔掉。
+ *
+ *  条数多的时候只列前 200 条（再多也没人一行行看），剩下的靠「全选/取消全选」处理。 */
+function fmSelListDialog() {
+  const paths = fmSelPaths();
+  if (!paths.length) {
+    showToast('当前没有选中任何文件');
+    return;
+  }
+  const shown = paths.slice(0, 200);
+  const body =
+    `<div class="fm-props" style="margin-bottom:10px;color:var(--text-secondary);">` +
+    `共 ${paths.length} 项${paths.length > shown.length ? `，下面只列前 ${shown.length} 条` : ''}。</div>` +
+    `<div style="max-height:48vh;overflow-y:auto;">` +
+    shown.map((p, i) =>
+      `<div class="mt-sel-item">` +
+      `<div class="mt-sel-name" title="${fmHtml(p)}">${fmHtml(p.split('/').pop() || p)}` +
+      `<div style="font-size:11px;color:var(--text-tertiary);">${fmHtml(p)}</div></div>` +
+      `<button class="mt-sel-x" onclick="fmRemoveOne(${i})">移除</button>` +
+      `</div>`).join('') +
+    `</div>` +
+    `<div class="fm-btns" style="margin-top:12px;">` +
+    `<button class="fm-btn" onclick="fmSelectAll();fmSelListDialog()">全选当前目录</button>` +
+    `<button class="fm-btn danger" onclick="fmClearSel();fmDialogClose()">取消全部选择</button>` +
+    `</div>`;
+  fmDialog('已选文件', body);
+}
+
+/** 从已选清单里剔掉一条（清单本身跟着刷新）。 */
+function fmRemoveOne(index) {
+  const paths = fmSelPaths();
+  const path = paths[index];
+  if (!path) return;
+  FM.sel.delete(path);
+  if (!FM.sel.size) {
+    FM.selecting = false;
+    FM.owner = -1;
+    fmSwipeAnchor = null;
+    fmCardHidden = false;
+  }
+  fmSyncActions();
+  fmRenderAll();
+  if (FM.sel.size) fmSelListDialog(); else fmDialogClose();
 }
 
 function fmClick(ev, paneIndex) {
@@ -3032,6 +3128,7 @@ function fmTouchStart(ev, paneIndex) {
   drag.timer = setTimeout(() => {
     drag.long = true;
     fmCardHidden = false;
+    try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
     if (FM.owner === paneIndex && FM.sel.has(entry.path)) {
       if (fmSwipeAnchor !== null) drag.anchor = fmSwipeAnchor;
       fmSyncActions();
@@ -3120,8 +3217,19 @@ function fmInit() {
       ev.preventDefault();
       const row = ev.target.closest('.fm-row');
       if (!row || Number(row.dataset.i) === -1) return;
+      const idx = Number(row.dataset.i);
+      const entry = FM.panes[i].entries[idx];
+      if (!entry) return;
       fmCardHidden = false;
-      fmBeginSelection(i, FM.panes[i].entries[Number(row.dataset.i)].path);
+      // 已经在选东西了就别清空重来：跟点击一样走 toggle，
+      // 这样长按第二行是「加上」，长按已选中的那行是「去掉」。
+      if (FM.owner === i && FM.sel.size > 0) {
+        fmSwipeAnchor = FM.sel.has(entry.path) ? fmSwipeAnchor : idx;
+        fmToggle(i, entry.path);
+        return;
+      }
+      fmSwipeAnchor = idx;
+      fmBeginSelection(i, entry.path);
     });
   });
   document.getElementById('fmUpload').addEventListener('change', fmUpload);
@@ -3140,10 +3248,8 @@ function fmInit() {
   });
   fmInitPull(0);
   fmInitPull(1);
-  ['fmActions', 'fmPickActions'].forEach(id => {
-    const overlay = document.getElementById(id);
-    overlay.addEventListener('click', ev => { if (ev.target === overlay) fmClearSel(); });
-  });
+  // 选择栏现在是透明抽屉：点空白处不该顺手把选择清掉（列表就在下面，
+  // 一不小心点空就全没了）。要退出选择只走右上角的 X。
   document.addEventListener('click', ev => {
     const fab = document.getElementById('fmFab');
     if (!fab || !fab.classList.contains('open')) return;
@@ -3283,18 +3389,27 @@ document.addEventListener('focusin', event => {
 let fmDialogOk = null;
 
 function fmFooter(okLabel) {
+  // 先取消、后确定，和系统弹窗的顺序一致；以前的顺序是反的，手快容易点错。
   return `<div class="fm-btns" style="margin-top:14px;justify-content:flex-end;">` +
-    `<button class="fm-btn primary" onclick="fmDialogConfirm()">${okLabel || '确定'}</button>` +
-    `<button class="fm-btn" onclick="fmDialogClose()">取消</button></div>`;
+    `<button class="fm-btn" onclick="fmDialogClose()">取消</button>` +
+    `<button class="fm-btn primary" onclick="fmDialogConfirm()">${okLabel || '确定'}</button></div>`;
 }
 
 function fmDialog(title, bodyHtml, onOk, okLabel) {
   document.body.classList.add('modal-open');
   document.getElementById('fmModalTitle').textContent = title;
-  document.getElementById('fmModalBody').innerHTML = bodyHtml;
+  const body = document.getElementById('fmModalBody');
+  body.innerHTML = bodyHtml;
   fmDialogOk = onOk || null;
   document.getElementById('fmModal').classList.add('show');
   fmTrackKeyboard();
+  // 有文本输入框就自动聚焦并全选：重命名/新建这种一步就能直接改，不用再点一下。
+  const field = body.querySelector('input[type=text], input:not([type]), textarea');
+  if (field) {
+    setTimeout(() => {
+      try { field.focus(); field.select(); } catch (e) {}
+    }, 120);
+  }
 }
 
 function fmDialogClose() {
@@ -3434,8 +3549,10 @@ function fmDelete() {
     return;
   }
   if (!fmFsOnly()) return;
+  const shown = paths.slice(0, 8);
   fmDialog('删除确认',
-    `<div class="fm-props">${paths.map(p => fmHtml(p)).join('<br>')}</div>` +
+    `<div class="fm-props">${shown.map(p => fmHtml(p)).join('<br>')}` +
+    (paths.length > shown.length ? `<br>…等共 ${paths.length} 项` : '') + `</div>` +
     fmFooter('删除'),
     async () => {
       await fmApi('/api/fs/delete', {
@@ -3505,74 +3622,6 @@ function fmNewFile() {
     });
 }
 
-function fmKv(label, value, opts) {
-  const o = opts || {};
-  return `<div class="fm-kv"><div class="fm-kv-k">${label}</div>` +
-    `<div class="fm-kv-v${o.mono ? ' fm-mono' : ''}">${value}</div></div>`;
-}
-
-function fmSection(title) {
-  return `<div class="fm-kv-sec">${title}</div>`;
-}
-
-function fmPropsTable(p) {
-  const bits = [];
-  bits.push(fmSection('基本信息'));
-  bits.push(fmKv('名称', fmHtml(p.name)));
-  bits.push(fmKv('路径', fmHtml(p.path)));
-  bits.push(fmKv('类型', fmHtml(p.kind) + (p.mime ? ` <span class="fm-dim">（${fmHtml(p.mime)}）</span>` : '')));
-  bits.push(fmKv('大小', `${fmHtml(p.size_text)} <span class="fm-dim">(${p.size} 字节)</span>`));
-  if (!p.is_dir) bits.push(fmKv('占用', fmHtml(p.disk_usage_text)));
-  if (p.is_symlink) bits.push(fmKv('链接目标', fmHtml(p.symlink_target || '—')));
-
-  bits.push(fmSection('时间'));
-  bits.push(fmKv('修改时间', fmTime(p.mtime) || '—'));
-  bits.push(fmKv('访问时间', fmTime(p.atime) || '—'));
-  bits.push(fmKv('状态变更', fmTime(p.ctime) || '—'));
-
-  bits.push(fmSection('权限与属主'));
-  bits.push(fmKv('权限', `<span class="fm-mono">${fmHtml(p.mode_text)}</span> <span class="fm-dim">(${(p.mode || 0).toString(8)})</span>`));
-  const special = [p.suid ? 'suid' : '', p.sgid ? 'sgid' : '', p.sticky ? 'sticky' : ''].filter(Boolean).join(' / ');
-  if (special) bits.push(fmKv('特殊位', fmHtml(special)));
-  bits.push(fmKv('所有者', `${fmHtml(p.user_name)} <span class="fm-dim">(${p.uid})</span>`));
-  bits.push(fmKv('用户组', `${fmHtml(p.group_name)} <span class="fm-dim">(${p.gid})</span>`));
-
-  bits.push(fmSection('文件信息'));
-  bits.push(fmKv('inode', String(p.inode)));
-  bits.push(fmKv('硬链接数', String(p.nlink)));
-  if (p.selinux) bits.push(fmKv('SELinux', `<span class="fm-mono">${fmHtml(p.selinux)}</span>`));
-
-  if (p.apk) {
-    const a = p.apk;
-    bits.push(fmSection('APK 信息'));
-    bits.push(fmKv('包名', `<span class="fm-mono">${fmHtml(a.package || '—')}</span>`));
-    if (a.label) bits.push(fmKv('应用名', fmHtml(a.label)));
-    bits.push(fmKv('版本名', fmHtml(a.version_name || '—')));
-    bits.push(fmKv('版本号', String(a.version_code || '—')));
-    bits.push(fmKv('minSdk / targetSdk', `${a.min_sdk || '—'} / ${a.target_sdk || '—'}`));
-    bits.push(fmKv('签名方案', fmHtml(a.schemes || '未签名')));
-    if (a.cert_md5) bits.push(fmKv('证书 MD5', `<span class="fm-mono">${fmHtml(a.cert_md5)}</span>`));
-    if (a.cert_sha1) bits.push(fmKv('证书 SHA-1', `<span class="fm-mono">${fmHtml(a.cert_sha1)}</span>`));
-    if (a.cert_sha256) bits.push(fmKv('证书 SHA-256', `<span class="fm-mono">${fmHtml(a.cert_sha256)}</span>`));
-  }
-
-  if (p.image) {
-    bits.push(fmSection('图片'));
-    bits.push(fmKv('格式', fmHtml(p.image.format || '—')));
-    bits.push(fmKv('分辨率', `${p.image.width} × ${p.image.height}`));
-  }
-
-  if (!p.is_dir) {
-    bits.push(fmSection('校验值'));
-    bits.push(`<div class="fm-hash" id="fmHashBox">` +
-      ['md5', 'sha1', 'sha256'].map(a =>
-        `<button class="fm-btn" onclick="fmHash('${a}')">计算 ${a.toUpperCase()}</button>`).join('') +
-      `</div><div class="fm-hash-out" id="fmHashOut"></div>`);
-  }
-
-  return `<div class="fm-kv-wrap">${bits.join('')}</div>`;
-}
-
 let FM_PROPS_PATH = '';
 let FM_PROPS = null;
 
@@ -3581,15 +3630,28 @@ function fmAttr() {
   if (!paths.length || !fmFsOnly()) return;
   const single = paths.length === 1;
   if (!single) {
+    // 批量属性：以前只写「已选 N 项」加两个蓝色文字链接，看着像没法操作。
+    // 现在把能做的事摆成按钮，顺带把总量的估算也放上来；并且清掉 FM_PROPS，
+    // 免得下面几个页面拿上一个单文件的权限/时间当默认值（那是真会改错东西的 bug）。
+    FM_PROPS = null;
+    FM_PROPS_PATH = null;
+    let total = 0;
+    const owner = FM.owner >= 0 ? FM.owner : -1;
+    if (owner >= 0) {
+      const set = new Set(paths);
+      FM.panes[owner].entries.forEach(e => { if (set.has(e.path) && !e.is_dir) total += (e.size || 0); });
+    }
     fmDialog('批量属性',
       `<div class="mt-attr">` +
       `<div class="mt-row"><div class="mt-k">已选</div><div class="mt-v">${paths.length} 项</div></div>` +
+      (total ? `<div class="mt-row"><div class="mt-k">文件总大小</div><div class="mt-v">${fmSize(total)}</div></div>` : '') +
       `</div><div class="mt-gap"></div>` +
-      `<div class="mt-actions">` +
-      `<button class="mt-link" onclick="fmPermDialog()">文件权限</button>` +
-      `<button class="mt-link" onclick="fmOwnerGroupPage()">所有者与用户组</button>` +
+      `<div class="fm-btns" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">` +
+      `<button class="fm-btn" onclick="fmPermDialog()">改权限</button>` +
+      `<button class="fm-btn" onclick="fmOwnerGroupPage()">改所有者</button>` +
+      `<button class="fm-btn" onclick="fmMtimeDialog()">改时间</button>` +
       `</div>`,
-      null, '关闭');
+      null, '');
     return;
   }
 
@@ -3598,7 +3660,7 @@ function fmAttr() {
     FM_PROPS = p;
     const rows = [
       ['名称', fmHtml(p.name)],
-      ['目录', fmHtml(dirOf(p.path))],
+      ['目录', fmHtml(dirOf(p.path)), `fmGotodir('${encodeURIComponent(p.path)}')`],
       ['类型', fmHtml(p.is_dir ? '文件夹' : '文件')],
       ['大小', fmHtml(p.size_text)],
       ['修改时间', fmTime(p.mtime) || '—', 'fmMtimeDialog()'],
@@ -3611,41 +3673,39 @@ function fmAttr() {
         `<div class="mt-row${act ? ' mt-tap' : ''}"${act ? ` onclick="${act}"` : ''}>` +
         `<div class="mt-k">${k}</div><div class="mt-v">${v}</div></div>`).join('') +
       `</div><div class="mt-gap"></div>` +
-      // 权限 / 所有者与用户组 / 修改时间 都可点，跳的都是「更多」里那三个页面，
-      // 不是另开一套 —— MT 就是这么走的。
       `<div class="mt-attr">` +
       `<div class="mt-row mt-tap" onclick="fmPermDialog()">` +
       `<div class="mt-k">权限</div><div class="mt-v">${fmHtml(p.mode_text)}(${(p.perm || 0).toString(8)})</div></div>` +
-      `</div><div class="mt-gap"></div>` +
-      `<div class="mt-attr">` +
+      // 所有者和用户组本来是两行、点了都跳同一个页面 —— 合并成一行，少一次误点。
       `<div class="mt-row mt-tap" onclick="fmOwnerGroupPage()">` +
-      `<div class="mt-k">所有者</div><div class="mt-v">${fmHtml(p.user_name)} <span class="mt-dim">(${p.uid})</span></div></div>` +
-      `<div class="mt-row mt-tap" onclick="fmOwnerGroupPage()">` +
-      `<div class="mt-k">用户组</div><div class="mt-v">${fmHtml(p.group_name)} <span class="mt-dim">(${p.gid})</span></div></div>` +
+      `<div class="mt-k">属主/组</div><div class="mt-v" style="flex-wrap:wrap;">` +
+      `${fmHtml(p.user_name)} <span class="mt-dim">(${p.uid})</span>` +
+      `<span style="color:var(--text-tertiary);">·</span>` +
+      `${fmHtml(p.group_name)} <span class="mt-dim">(${p.gid})</span></div></div>` +
       `</div>` +
+      // 底部不再放「更多」：它列的三项上面全能点，纯重复。
+      // 也不再放「关闭」：右上角 X 就是关闭。
       `<div class="mt-foot">` +
-      `<button class="mt-link" onclick="fmMoreMenu()">更多</button>` +
       `<button class="mt-link" onclick="fmChecksum()">校验</button>` +
-      `<button class="mt-link" onclick="fmDialogClose()">关闭</button>` +
       `</div>`);
   }).catch(e => showToast('读取属性失败：' + e.message));
 }
 
-function dirOf(path) {
-  const i = path.lastIndexOf('/');
-  if (i <= 0) return '/';
-  // MT 的属性页"目录"是带尾斜杠的父目录
-  return path.slice(0, i + 1);
-}
-
-function fmMoreMenu() {
-  fmDialog('更多',
-    `<div class="mt-actions" style="display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:6px 4px;">` +
-    `<button class="mt-link" onclick="fmMtimeDialog()">修改时间</button>` +
-    `<button class="mt-link" onclick="fmPermDialog()">文件权限</button>` +
-    `<button class="mt-link" onclick="fmOwnerGroupPage()">所有者与用户组</button>` +
-    `</div>`,
-    null, '取消');
+/** 从属性页直接跳到所在目录：关掉弹窗、切到那一栏、选中该文件。
+ *
+ *  以前「目录」只是一行字，想回去得关掉弹窗再一层层点进去。 */
+function fmGotodir(encoded) {
+  const path = decodeURIComponent(encoded);
+  const dir = dirOf(path) || '/';
+  const pane = FM.owner >= 0 ? FM.owner : FM.lastPane;
+  const keep = path;
+  fmDialogClose();
+  fmGo(pane, dir).then(() => {
+    // 目录加载完把原文件选上，省得再找一遍
+    if (FM.panes[pane].entries.some(e => e.path === keep)) {
+      fmBeginSelection(pane, keep);
+    }
+  }).catch(() => {});
 }
 
 function fmChecksum() {
@@ -3831,20 +3891,28 @@ function fmVerifySum() {
 }
 
 function fmMtimeDialog() {
-  const p = FM_PROPS;
+  const paths = fmSelPaths();
+  const single = paths.length === 1;
+  const p = single ? (FM_PROPS || null) : null;
+  const isDir = !!(p && p.is_dir);
   const cur = p ? fmTime(p.mtime) : '';
   // 底部按钮必须和输入框一起拼进初始 HTML：
   // 事后 body.innerHTML += 会重建 DOM，用户已经输入的字符会被冲掉。
   fmDialog('修改时间',
+    (!single
+      ? `<div class="fm-props" style="margin-bottom:10px;color:var(--text-secondary);">` +
+        `将对选中的 ${paths.length} 项同时修改。</div>`
+      : '') +
     `<div class="mt-field"><input type="text" id="fmMtime" value="${fmHtml(cur)}" placeholder="2026-11-25 12:21:56"></div>` +
-    `<label class="mt-chk"><input type="checkbox" id="m_files">同时应用到所有子文件</label>` +
-    `<label class="mt-chk"><input type="checkbox" id="m_dirs">同时应用到所有子文件夹</label>` +
+    (!single || isDir
+      ? `<label class="mt-chk"><input type="checkbox" id="m_files">同时应用到所有子文件</label>` +
+        `<label class="mt-chk"><input type="checkbox" id="m_dirs">同时应用到所有子文件夹</label>`
+      : '') +
     `<div class="mt-foot">` +
     `<button class="mt-link" onclick="fmMtimeNow()">当前时间</button>` +
-    `<button class="mt-link" onclick="fmDialogClose()">取消</button>` +
     `<button class="mt-link" onclick="fmMtimeApply()">确定</button>` +
     `</div>`,
-    null, '关闭');
+    null, '');
 }
 
 function fmMtimeNow() {
@@ -3852,23 +3920,33 @@ function fmMtimeNow() {
   if (el) el.value = fmtDate(Date.now() / 1000);
 }
 
-function fmMtimeApply() {
+async function fmMtimeApply() {
   const el = document.getElementById('fmMtime');
   const anno = el ? el.value.trim() : '';
   const sec = parseDate(anno);
   if (!sec) { showToast('时间格式应为 YYYY-MM-DD HH:mm:ss'); return; }
-  fmApi('/api/fs/mtime', {
-    method: 'POST', headers: FM_JSON,
-    body: JSON.stringify({
-      path: FM_PROPS_PATH, mtime: sec,
-      recurse_files: !!(document.getElementById('m_files') || {}).checked,
-      recurse_dirs: !!(document.getElementById('m_dirs') || {}).checked,
-    }),
-  }).then(() => {
-    showToast('已修改');
+  // 后端一次只收一个 path，批量时循环改；以前批量进来只会改 FM_PROPS_PATH（可能是空），
+  // 看着点了确定却什么都没发生。
+  const paths = fmSelPaths();
+  if (!paths.length) { showToast('没有选中文件'); return; }
+  const body = {
+    mtime: sec,
+    recurse_files: !!(document.getElementById('m_files') || {}).checked,
+    recurse_dirs: !!(document.getElementById('m_dirs') || {}).checked,
+  };
+  try {
+    for (const p of paths) {
+      await fmApi('/api/fs/mtime', {
+        method: 'POST', headers: FM_JSON,
+        body: JSON.stringify(Object.assign({}, body, { path: p })),
+      });
+    }
+    showToast(paths.length > 1 ? `已修改 ${paths.length} 项时间` : '已修改');
     fmDialogClose();
     fmLoad(0); fmLoad(1);
-  }).catch(e => showToast('失败：' + e.message));
+  } catch (e) {
+    showToast('失败：' + e.message);
+  }
 }
 
 function fmtDate(sec) {
@@ -3886,11 +3964,13 @@ function parseDate(text) {
 
 // ---- MT 风格权限对话框：读/写/执行 × 所有者/用户组/其它 ----
 function fmPermDialog(perm, isDir) {
-  // 从属性页点进来时不传参，自己从 FM_PROPS 取，保证和「更多 → 文件权限」同一个页面
-  const src = (perm === undefined || perm === null) ? (FM_PROPS && FM_PROPS.perm)
-                                                     : perm;
-  const dir = (isDir === undefined || isDir === null) ? !!(FM_PROPS && FM_PROPS.is_dir)
-                                                      : !!isDir;
+  // 从属性页点进来时不传参，自己从 FM_PROPS 取；批量属性时 FM_PROPS 是 null，
+  // 那就从 0 开始，绝不拿上一个文件的权限当默认值。
+  const fromProps = perm === undefined || perm === null;
+  const props = FM_PROPS || null;
+  const src = fromProps ? (props ? props.perm : 0) : perm;
+  const dir = (isDir === undefined || isDir === null) ? !!(props && props.is_dir) : !!isDir;
+  const many = fmSelPaths().length > 1;
   // 只接受权限位（0666 这种）；传完整 st_mode 会把类型位带进复选框
   const mode = (Number(src) || 0) & 0o7777;
   const box = (bit, id, label) =>
@@ -3910,12 +3990,17 @@ function fmPermDialog(perm, isDir) {
     `<label class="mt-chk"><input type="checkbox" id="p_sgid"${(mode & 0o2000) ? ' checked' : ''}>设置GID</label>` +
     `<label class="mt-chk"><input type="checkbox" id="p_sticky"${(mode & 0o1000) ? ' checked' : ''}>粘滞</label>` +
     `</div>` +
+    (many
+      ? `<div class="fm-props" style="color:var(--text-secondary);margin-top:8px;">` +
+        `批量修改：下面每格都不勾就是 000（没有任何权限），想保留哪一项就勾哪一项。</div>`
+      : '') +
     `<div class="mt-perm-preview" id="p_preview">${permText(mode, dir)}</div>` +
-    `<label class="mt-chk"><input type="checkbox" id="p_files">同时应用到所有子文件</label>` +
-    `<label class="mt-chk"><input type="checkbox" id="p_dirs">同时应用到所有子文件夹</label>` +
+    (dir || many
+      ? `<label class="mt-chk"><input type="checkbox" id="p_files">同时应用到所有子文件</label>` +
+        `<label class="mt-chk"><input type="checkbox" id="p_dirs">同时应用到所有子文件夹</label>`
+      : '') +
     `</div>` +
     `<div class="mt-foot">` +
-    `<button class="mt-link" onclick="fmDialogClose()">取消</button>` +
     `<button class="mt-link" onclick="fmPermApply()">确定</button>` +
     `</div>`,
     null, '');
@@ -3952,10 +4037,15 @@ function permText(mode, isDir) {
   return `${text}(${(mode & 0o7777).toString(8)})`;
 }
 
-function fmPermApply() {
+async function fmPermApply() {
   const mode = fmPermValue().toString(8);
   const paths = fmSelPaths();
   if (!paths.length) return;
+  // 批量模式下从 000 起算，一格不勾就真的是 000。这种「手滑把所有人权限清空」
+  // 的操作必须再确认一次。
+  if (paths.length > 1 && mode === '0') {
+    if (!confirm(`要把这 ${paths.length} 项的权限都设成 000（全部无权限）吗？`)) return;
+  }
   fmApi('/api/fs/chmod', {
     method: 'POST', headers: FM_JSON,
     body: JSON.stringify({
@@ -3977,21 +4067,28 @@ function fmPermApply() {
 function fmOwnerGroupPage() {
   const paths = fmSelPaths();
   if (!paths.length) return;
-  const p = FM_PROPS && paths.length === 1 ? FM_PROPS : null;
+  const single = paths.length === 1;
+  const p = single ? (FM_PROPS || null) : null;
   const uid = p ? p.uid : null;
   const gid = p ? p.gid : null;
   const uName = p ? p.user_name : '';
   const gName = p ? p.group_name : '';
+  const isDir = !!(p && p.is_dir);
 
   fmDialog('所有者与用户组',
+    (single
+      ? ''
+      : `<div class="fm-props" style="margin-bottom:10px;color:var(--text-secondary);">` +
+        `将对选中的 ${paths.length} 项同时修改。</div>`) +
     `<div class="mt-field"><label class="mt-k">所有者</label>` +
     `<select class="mt-select" id="og_uid"></select></div>` +
     `<div class="mt-field"><label class="mt-k">用户组</label>` +
     `<select class="mt-select" id="og_gid"></select></div>` +
-    `<label class="mt-chk"><input type="checkbox" id="og_files">同时应用到所有子文件</label>` +
-    `<label class="mt-chk"><input type="checkbox" id="og_dirs">同时应用到所有子文件夹</label>` +
+    (!single || isDir
+      ? `<label class="mt-chk"><input type="checkbox" id="og_files">同时应用到所有子文件</label>` +
+        `<label class="mt-chk"><input type="checkbox" id="og_dirs">同时应用到所有子文件夹</label>`
+      : '') +
     `<div class="mt-foot">` +
-    `<button class="mt-link" onclick="fmDialogClose()">取消</button>` +
     `<button class="mt-link" onclick="fmOwnerGroupApply()">确定</button>` +
     `</div>`,
     null, '');
@@ -4006,7 +4103,12 @@ function fmOwnerGroupPage() {
       if (cur !== null && cur !== undefined && !items.some(it => it.id === cur)) {
         items.unshift({ id: cur, name: fallbackName || String(cur), label: '' });
       }
-      el.innerHTML = items.map(it =>
+      // 批量时没有「当前值」：先给一条空值「不修改」，不选就什么都不改，
+      // 免得手一滑点了确定就把一堆文件的所有者换成列表第一个用户。
+      const head = (cur === null || cur === undefined)
+        ? `<option value="" selected>（不修改）</option>`
+        : '';
+      el.innerHTML = head + items.map(it =>
         `<option value="${it.id}"${it.id === cur ? ' selected' : ''}>` +
         `${fmHtml(it.name)} - ${it.id}</option>`).join('');
     };
