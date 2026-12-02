@@ -104,7 +104,7 @@ pub fn ensure_stealth_rc() -> std::path::PathBuf {
          \t\trm -f {pgfile}\n\
          \t\t(\n\
          \t\t\tsed 's/^.*) //' /proc/self/stat | cut -d' ' -f3 > {pgfile}\n\
-         \t\t\tif [ \"$(head -c 4 \"$_ksu_f\" 2>/dev/null | od -An -tx1 | tr -d ' \n')\" = 7f454c46 ]; then\n\
+         \t\t\tif [ \"$(head -c 4 \"$_ksu_f\" 2>/dev/null | od -An -tx1 | tr -d ' \\n')\" = 7f454c46 ]; then\n\
          \t\t\t\t\"$_ksu_f\"\n\
          \t\t\telif [ -x {link} ]; then\n\
          \t\t\t\t{name} \"$_ksu_f\"\n\
