@@ -903,6 +903,12 @@ body.modal-open { overflow: hidden; }
 }
 .fx-sheet-body { display: flex; flex-direction: column; }
 .fx-sheet.fx-sheet-wide { width: min(86vw, 400px); }
+/* 左侧抽屉：从左上角滑出，而不是右侧三点那种贴右上的面板 */
+.fx-sheet.fx-sheet-left { left: 8px; right: auto; animation: fxPopInLeft 0.16s ease-out; }
+@keyframes fxPopInLeft {
+  from { opacity: 0; transform: translateX(-10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
 /* 存储列表（抽屉里的「存储空间」） */
 .fx-stor-row { padding: 14px 16px; cursor: pointer; border-bottom: 1px solid var(--fx-sheet-line); }
 .fx-stor-row:last-child { border-bottom: 0; }
@@ -951,6 +957,7 @@ body.modal-open { overflow: hidden; }
 }
 .fx-dlg {
   width: 100%; max-width: min(84vw, 360px);
+  position: relative;
   /* MT 的对话框是白底黑字，不是深色 */
   background: #ffffff;
   color: #1a1a1a;
@@ -960,6 +967,16 @@ body.modal-open { overflow: hidden; }
   max-height: 68vh; display: flex; flex-direction: column;
   animation: fxDlgIn 0.18s ease-out;
 }
+/* 右上角关闭：对话框再大也能明确退出，不用猜哪里算「空白」 */
+.fx-dlg-x {
+  position: absolute; top: 6px; right: 6px;
+  width: 30px; height: 30px; border: 0; border-radius: 50%;
+  background: transparent; color: #8e8e93;
+  font-size: 20px; line-height: 1; font-family: inherit;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.fx-dlg-x:active { background: rgba(0, 0, 0, 0.08); }
+.fx-dlg-title { padding-right: 26px; }
 @keyframes fxDlgIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: none; } }
 .fx-dlg-title { font-size: 19px; font-weight: 400; color: #1a1a1a; margin-bottom: 12px; }
 .fx-dlg-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
@@ -5576,8 +5593,8 @@ function actionBarHTML(o) {
   }
   return `<div class="fx-bar-count" onclick="fxSelSheet()">已选 ${n} 项<span class="fx-bar-go">查看</span></div>`
     + `<div class="fx-bar-acts">`
-    + `<button class="fx-bar-btn" onclick="fxAct('copy')" aria-label="复制到对侧">${icon('copy', 20)}<span>复制</span></button>`
-    + `<button class="fx-bar-btn" onclick="fxAct('cut')" aria-label="移动到对侧">${icon('cut', 20)}<span>移动</span></button>`
+    + `<button class="fx-bar-btn" onclick="fxAct('copy')" aria-label="复制到对侧">${icon('copy', 20)}<span>复制${fxDirArrow()}</span></button>`
+    + `<button class="fx-bar-btn" onclick="fxAct('cut')" aria-label="移动到对侧">${icon('cut', 20)}<span>移动${fxDirArrow()}</span></button>`
     + `<button class="fx-bar-btn" onclick="fxAct('delete')" aria-label="删除">${icon('trash', 20)}<span>删除</span></button>`
     + `<button class="fx-bar-btn" onclick="fxAct('more')" aria-label="更多">${icon('more', 20)}<span>更多</span></button>`
     + `</div>`;
@@ -5611,7 +5628,7 @@ function sheetHTML(o) {
   }).join('');
 
   return `<div class="fx-sheet-mask" onclick="fxSheetClose(event)">`
-    + `<div class="fx-sheet" onclick="event.stopPropagation()">`
+    + `<div class="fx-sheet${o.side === 'left' ? ' fx-sheet-left' : ''}" onclick="event.stopPropagation()">`
     + (o.title ? `<div class="fx-sheet-title">${esc(o.title)}</div>` : '')
     + `<div class="fx-sheet-body">${items}</div>`
     + `</div></div>`;
@@ -5663,6 +5680,7 @@ function fxModal(o) {
 
   const html = `<div class="fx-dlg-mask" id="fxModal">`
     + `<div class="fx-dlg">`
+    + `<button class="fx-dlg-x" aria-label="关闭" onclick="fxModalClose(null)">×</button>`
     + (o.title ? `<div class="fx-dlg-title">${esc(o.title)}</div>` : '')
     + `<div class="fx-dlg-body">${o.body || ''}</div>`
     + `<div class="fx-dlg-foot">${buttons}</div>`
@@ -7141,7 +7159,7 @@ async function fxStorageSheet() {
     const pct = total ? Math.max(0, Math.min(100, Math.round(used / total * 100))) : 0;
     const right = ro ? '系统分区（只读）' : `${fmtStor(used)} 已用 / ${fmtStor(total)}`;
     const bar = ro ? '' : `<div class="fx-stor-bar"><i style="width:${pct}%"></i></div>`;
-    const meta = esc(s.path) + (s.fstype ? ' · ' + esc(s.fstype) : '') + (ro ? ' · 只读' : '');
+    const meta = esc(s.path);
     return `<div class="fx-stor-row" onclick="fxSheetClose();fxGoTo(${jsq(s.path)})">`
       + `<div class="fx-stor-head"><span class="fx-stor-name">${esc(s.label)}</span>`
       + `<span class="fx-stor-size${ro ? ' ro' : ''}">${esc(right)}</span></div>`
@@ -7150,7 +7168,7 @@ async function fxStorageSheet() {
       + `</div>`;
   }).join('');
   fxSheet(`<div class="fx-sheet-mask" onclick="fxSheetClose(event)">`
-    + `<div class="fx-sheet fx-sheet-wide" onclick="event.stopPropagation()">`
+    + `<div class="fx-sheet fx-sheet-left fx-sheet-wide" onclick="event.stopPropagation()">`
     + `<div class="fx-sheet-title">存储</div>`
     + `<div class="fx-sheet-body">${rows}</div></div></div>`);
 }
@@ -7209,11 +7227,9 @@ let fxBooted = false;
 
 /** 左侧抽屉：对标 MT 左上角那个「三」。 */
 function fxDrawerSheet() {
-  // 顺序照 MT：刷新/搜索/全选/过滤/排序方式/打开终端/隐藏文件/添加书签/设为首页/
-  // 交换窗口/设置/退出
+  // 顺序照 MT：存储/刷新/搜索/全选/过滤/排序/终端/隐藏文件/书签/首页/交换窗口/退出
   const items = [
     { icon: 'storage', label: '存储空间', onclick: 'fxSheetClose();fxStorageSheet()' },
-    { icon: 'folder',  label: '根目录',   onclick: 'fxSheetClose();fxRootsSheet()' },
     { icon: 'refresh',  label: '刷新',     onclick: 'fxSheetClose();fxLoad(FX.active)' },
     { icon: 'search',   label: '搜索',     onclick: 'fxSheetClose();fxSearchOpen()' },
     { icon: 'check',    label: '全选',     onclick: 'fxSheetClose();fxToggleSelectAll()' },
@@ -7226,11 +7242,11 @@ function fxDrawerSheet() {
     { icon: 'bookmark', label: '添加书签', onclick: 'fxSheetClose();fxAddBookmark()' },
     { icon: 'home',     label: '设为首页', onclick: 'fxSheetClose();fxSetHome()' },
     { icon: 'swap',     label: '交换窗口', onclick: 'fxSheetClose();fxSwapPanes()' },
-    { icon: 'settings', label: '设置',     onclick: 'fxSheetClose();switchPage(\'settings\')' },
     { icon: 'exit',     label: '退出',     danger: true,
       onclick: 'fxSheetClose();fxExitFileManager()' },
   ];
-  fxSheet(sheetHTML({ title: '文件管理', items }));
+  // 左侧抽屉从左上角滑出（之前用了右侧三点那种贴右上的面板）
+  fxSheet(sheetHTML({ title: '文件管理', items, side: 'left' }));
 }
 
 /** 退出文件管理器（回设置页）。 */
@@ -7277,25 +7293,28 @@ function fxMoreSheet() {
   }
   items.push({ icon: 'apps', label: '已安装应用', onclick: 'fxSheetClose();fxAppsOpen()' });
   items.push({ icon: 'refresh', label: '刷新', onclick: 'fxSheetClose();fxLoad(FX.active)' });
-  items.push({ icon: 'settings', label: '设置', onclick: 'fxSheetClose();switchPage(\'settings\')' });
   fxSheet(sheetHTML({ title: '更多', items }));
 }
 
 /** 长按进入多选后，MT 会弹一个网格状的操作面板。 */
+/** 复制/移动的方向箭头：活动栏在左就指向右，在右就指向左（目标永远是对侧）。 */
+function fxDirArrow() { return (typeof FX !== 'undefined' && FX && FX.active === 1) ? '←' : '→'; }
+
 function fxSelActionSheet() {
   const n = FX.sel.size;
   const other = 1 - FX.active;
   const to = (FX.panes[other] && FX.panes[other].path) || '对侧';
+  const arrow = fxDirArrow();
   const items = [
-    { icon: 'copy',  label: '复制到对侧', onclick: 'fxSheetClose();fxTransferToOther(false)' },
-    { icon: 'cut',   label: '移动到对侧', onclick: 'fxSheetClose();fxTransferToOther(true)' },
+    { icon: 'copy',  label: '复制' + arrow + '对侧', onclick: 'fxSheetClose();fxTransferToOther(false)' },
+    { icon: 'cut',   label: '移动' + arrow + '对侧', onclick: 'fxSheetClose();fxTransferToOther(true)' },
     { icon: 'trash', label: '删除', danger: true, onclick: 'fxSheetClose();fxDelete()' },
     { icon: 'rename', label: '重命名', onclick: 'fxSheetClose();fxRenameSelected()' },
     { icon: 'tool',  label: '工具', onclick: 'fxSheetClose();fxMoreOnSel()' },
     { icon: 'zip',   label: '压缩', onclick: 'fxSheetClose();fxZipSelected()' },
     { icon: 'info',  label: '属性', onclick: 'fxSheetClose();fxPropsSelected()' },
   ];
-  fxSheet(sheetHTML({ title: `已选 ${n} 项 → ${to}`, items }));
+  fxSheet(sheetHTML({ title: `已选 ${n} 项 ${arrow} ${to}`, items }));
 }
 
 function fxSwapPanes() {
