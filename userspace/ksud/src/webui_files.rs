@@ -164,6 +164,88 @@ fn default_roots() -> Vec<Root> {
         .collect()
 }
 
+/// 存储空间条目：给「存储列表」用。
+///
+/// 关键点（见 B8/B9/B10）：
+///  * 用 statvfs 读的是「这个路径所在的挂载点」自己的容量，不是拿 `/` 顶替所有分区；
+///  * 只读分区（如 `/`）的可用量恒为 0，界面要据此隐藏进度条、标注「只读」，
+///    不能按「已用/可用」去画一个 100% 的假进度条；
+///  * 单位统一由前端 fmtStor 负责（≥1G 用 G、否则用 M，都保留两位）。
+#[derive(Serialize)]
+pub struct StorageEntry {
+    pub label: String,
+    pub path: String,
+    pub total: u64,
+    pub available: u64,
+    pub readonly: bool,
+    pub fstype: String,
+}
+
+#[cfg(unix)]
+fn statvfs_counts(path: &Path) -> Option<(u64, u64)> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    let c = CString::new(path.as_os_str().as_bytes()).ok()?;
+    unsafe {
+        let mut v: libc::statvfs = std::mem::zeroed();
+        if libc::statvfs(c.as_ptr(), &mut v) != 0 {
+            return None;
+        }
+        let fr = v.f_frsize as u64;
+        Some((v.f_blocks as u64 * fr, v.f_bavail as u64 * fr))
+    }
+}
+
+#[cfg(not(unix))]
+fn statvfs_counts(_path: &Path) -> Option<(u64, u64)> {
+    None
+}
+
+/// 找 path 所属的挂载点：/proc/self/mounts 里匹配到的最长挂载点。
+/// 返回 (挂载点, 文件系统类型, 挂载选项)。
+fn mount_info(path: &Path) -> (String, String, String) {
+    let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut best = (String::new(), String::new(), String::new());
+    if let Ok(text) = fs::read_to_string("/proc/self/mounts") {
+        for line in text.lines() {
+            let f: Vec<&str> = line.split_whitespace().collect();
+            if f.len() < 4 {
+                continue;
+            }
+            let mp = f[1].replace("\\040", " ");
+            let p = Path::new(&mp);
+            if (target == p || target.starts_with(p)) && mp.len() >= best.0.len() {
+                best = (mp, f[2].to_string(), f[3].to_string());
+            }
+        }
+    }
+    best
+}
+
+pub fn storage_list() -> Vec<StorageEntry> {
+    // 和 MT 的存储列表一致：内部存储 + 根目录（/）。
+    const CANDS: [(&str, &str); 2] = [("内部存储", "/storage/emulated/0"), ("根目录", "/")];
+    let mut out = Vec::new();
+    for (label, path) in CANDS {
+        if !Path::new(path).exists() {
+            continue;
+        }
+        let (_, fstype, opts) = mount_info(Path::new(path));
+        let readonly = opts.split(',').any(|o| o == "ro");
+        let (total, available) = statvfs_counts(Path::new(path)).unwrap_or((0, 0));
+        out.push(StorageEntry {
+            label: label.to_string(),
+            path: path.to_string(),
+            total,
+            // 只读分区的「可用」没有意义，直接归零，前端也就不画进度条
+            available: if readonly { 0 } else { available },
+            readonly,
+            fstype,
+        });
+    }
+    out
+}
+
 pub fn require_root() -> Result<()> {
     let (_, euid) = current_ids();
     if euid != 0 {

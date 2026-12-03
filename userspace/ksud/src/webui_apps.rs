@@ -515,6 +515,32 @@ pub fn package_detail(_package: &str) -> Result<AppDetail> {
 }
 
 #[cfg(target_os = "android")]
+fn available_bytes(path: &std::path::Path) -> Option<u64> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    let c = CString::new(path.as_os_str().as_bytes()).ok()?;
+    unsafe {
+        let mut v: libc::statvfs = std::mem::zeroed();
+        if libc::statvfs(c.as_ptr(), &mut v) != 0 {
+            return None;
+        }
+        Some(v.f_bavail as u64 * v.f_frsize as u64)
+    }
+}
+
+#[cfg(target_os = "android")]
+fn human_bytes(n: u64) -> String {
+    const G: f64 = 1024.0 * 1024.0 * 1024.0;
+    const M: f64 = 1024.0 * 1024.0;
+    let v = n as f64;
+    if v >= G {
+        format!("{:.2}G", v / G)
+    } else {
+        format!("{:.2}M", v / M)
+    }
+}
+
+#[cfg(target_os = "android")]
 pub fn extract_package(package: &str, dest: &str, label: &str) -> Result<Vec<String>> {
     let dest = Path::new(dest);
     fs::create_dir_all(dest).with_context(|| format!("创建目录 {} 失败", dest.display()))?;
@@ -524,6 +550,26 @@ pub fn extract_package(package: &str, dest: &str, label: &str) -> Result<Vec<Str
 
     let paths = parse_pm_paths(&shell_output(&["pm", "path", package]));
     let parsed = parse_dumpsys_package(&shell_output(&["dumpsys", "package", package]));
+
+    // 写之前按「目标目录所在分区」判断剩余空间（B10）：
+    // 之前担心的是拿第一个挂载点（/）的可用量去判断，那样恒为 0 会误报空间不足。
+    // 这里 statvfs 的对象是 dest 本身，所以取到的就是 /sdcard 所在分区的可用空间。
+    if let Some(free) = available_bytes(dest) {
+        let need: u64 = paths
+            .iter()
+            .filter_map(|p| fs::metadata(&p.path).ok().map(|m| m.len()))
+            .sum();
+        const RESERVE: u64 = 16 * 1024 * 1024;
+        if need.saturating_add(RESERVE) > free {
+            anyhow::bail!(
+                "存储空间不足：需要约 {}，{} 所在分区只剩 {}",
+                human_bytes(need),
+                dest.display(),
+                human_bytes(free)
+            );
+        }
+    }
+
     let mut written = Vec::new();
     match extraction_targets(
         dest,

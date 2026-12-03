@@ -2285,6 +2285,10 @@ fn handle_request(stream: &mut TcpStream, req: &HttpRequest, peer: Option<u32>) 
             json_response(stream, &ApiResponse::ok(crate::webui_files::root_info()))
         }
 
+        ("GET", "/api/fs/storage") => {
+            json_response(stream, &ApiResponse::ok(crate::webui_files::storage_list()))
+        }
+
         ("GET", "/api/fs/list") => match require_param(req, "path") {
             Ok(path) => fs_json(stream, crate::webui_files::list_dir(&path)),
             Err(e) => error_response(stream, 400, &format!("{e:#}")),
