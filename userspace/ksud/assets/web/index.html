@@ -767,19 +767,20 @@ body.modal-open { overflow: hidden; }
   display: flex; align-items: center; justify-content: space-around;
   background: var(--fx-fm-bg);
   border-top: 1px solid var(--fx-fm-line);
-  padding: 6px 4px calc(6px + var(--safe-bottom));
+  /* 底栏别太高：MT 是贴着导航条的一条窄条 */
+  padding: 2px 0 calc(2px + var(--safe-bottom));
   gap: 0;
 }
 .fx-bar-btn {
   flex: 1 1 0; min-width: 0;
   display: flex; align-items: center; justify-content: center;
-  padding: 10px 2px;
+  padding: 5px 2px;
   border: 0; border-radius: 10px;
   background: transparent; color: var(--fx-fm-text);
   font-family: inherit; cursor: pointer;
 }
 .fx-bar-btn:active { background: #2c2c2f; }
-.fx-bar-btn svg { width: 26px; height: 26px; }
+.fx-bar-btn svg { width: 22px; height: 22px; }
 /* 多选态：上面一条「已选 N 项」，下面一排操作 */
 .fx-bar.sel {
   flex-direction: column; align-items: stretch;
@@ -886,13 +887,13 @@ body.modal-open { overflow: hidden; }
   animation: fxFade 0.14s ease-out;
 }
 .fx-dlg {
-  width: 100%; max-width: min(92vw, 460px);
+  width: 100%; max-width: min(86vw, 400px);
   /* MT 的对话框是浅灰底（#4a4a4a 左右），不是纯白也不是纯黑 */
   background: #454547;
   background: var(--fx-dlg-bg, #454547);
   border-radius: 16px; padding: 16px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.34);
-  max-height: 82vh; display: flex; flex-direction: column;
+  max-height: 72vh; display: flex; flex-direction: column;
   animation: fxDlgIn 0.18s ease-out;
 }
 @keyframes fxDlgIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: none; } }
@@ -1033,6 +1034,9 @@ body.modal-open { overflow: hidden; }
 .fx-term-btn.danger { color: #ff453a; }
 .fx-term-out {
   flex: 1 1 auto; min-height: 0; margin: 0; padding: 10px;
+  /* 终端内容要能手动选中复制 */
+  user-select: text; -webkit-user-select: text;
+  -webkit-touch-callout: default;
   overflow: auto; white-space: pre-wrap; word-break: break-all;
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-size: 12.5px; line-height: 1.55;
@@ -1153,6 +1157,41 @@ body.fm-files .fx-bar { padding-left: 0; padding-right: 0; }
   flex: 0 0 auto; width: 21px; height: 21px;
   accent-color: #4d9cf5;
 }
+
+/* ---------- 校验（MT 版式，浅色底） ---------- */
+.fx-ck-file { font-size: 15px; color: #1a1a1a; margin-bottom: 14px; }
+.fx-ck-row { margin-bottom: 14px; }
+.fx-ck-label { font-size: 13px; color: #6e6e73; margin-bottom: 4px; }
+.fx-ck-line { display: flex; align-items: center; gap: 8px; }
+.fx-ck-val {
+  flex: 1 1 auto; min-width: 0;
+  border: 0; border-bottom: 1px solid #c8c8cc;
+  background: transparent; color: #1a1a1a;
+  font-size: 15px; padding: 4px 0;
+  font-family: inherit;
+}
+.fx-ck-val:focus { outline: none; border-bottom-color: #4d9cf5; }
+.fx-ck-val.ok { color: #1a9e4b; font-weight: 600; }
+.fx-ck-copy {
+  flex: 0 0 auto; min-height: 34px; padding: 0 12px;
+  border: 0; border-radius: 6px;
+  background: #e3e3e6; color: #1a1a1a;
+  font-size: 14px; font-family: inherit; cursor: pointer;
+}
+.fx-ck-copy:active { background: #d0d0d4; }
+.fx-ck-upper {
+  margin-right: auto; display: inline-flex; align-items: center; gap: 6px;
+  font-size: 14px; color: #4d9cf5; cursor: pointer;
+}
+.fx-ck-upper input { width: 18px; height: 18px; }
+
+/* 校验对话框走浅色（MT 的校验是白底黑字，不是深色） */
+.fx-dlg.is-light {
+  background: #f7f7f9;
+  color: #1a1a1a;
+}
+.fx-dlg.is-light .fx-dlg-title { color: #1a1a1a; }
+.fx-dlg.is-light .fx-dlg-btn { color: #0a84ff; }
 </style>
 </head>
 <body>
@@ -1170,19 +1209,6 @@ body.fm-files .fx-bar { padding-left: 0; padding-right: 0; }
         <button class="icon-btn" id="rebootBtn" title="重启">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
         </button>
-        <div class="fm-fab" id="fmFab">
-          <button class="fm-fab-main" onclick="fmToggleFab()" aria-label="新建与工具">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          </button>
-          <div class="fm-fab-menu">
-            <button class="fm-fab-item" onclick="fmMkdir()">新建文件夹</button>
-            <button class="fm-fab-item" onclick="fmNewFile()">新建文件</button>
-            <button class="fm-fab-item" onclick="fmSearchOpen()">搜索</button>
-            <button class="fm-fab-item" onclick="fmRootsDialog()">快速跳转</button>
-            <button class="fm-fab-item" onclick="fmAppsDialog()">提取 APK</button>
-            <button class="fm-fab-item" onclick="fmQuickDialog()">便捷执行</button>
-          </div>
-        </div>
       </div>
     </div>
   </div>
@@ -2989,11 +3015,6 @@ function fmKindOf(name) {
   return hit ? hit.id : 'text';
 }
 
-function fmKindLabel(kind) {
-  const hit = FM_KINDS.find(k => k.id === kind);
-  return hit ? hit.label : '文本';
-}
-
 function fmIsArchive(name) { return /\.zip$/.test(fmBaseName(name)); }
 
 function fmIcon(e) {
@@ -3086,10 +3107,6 @@ function fmRender(i) {
 }
 
 function fmRenderAll() { fmRender(0); fmRender(1); }
-
-function fmToggleFab() {
-  document.getElementById('fmFab')?.classList.toggle('open');
-}
 
 function fmCloseFab() {
   document.getElementById('fmFab')?.classList.remove('open');
@@ -3206,26 +3223,6 @@ function fmGo(i, path) {
 
 let fmPathCommitted = { pane: -1, value: null };
 
-function fmPathSubmit(paneIndex) {
-  const input = document.getElementById('fmPath' + paneIndex);
-  if (!input) return;
-  const typed = input.value.trim() || '/';
-  if (fmPathCommitted.pane === paneIndex && fmPathCommitted.value === typed) return;
-  fmPathCommitted = { pane: paneIndex, value: typed };
-  fmGo(paneIndex, typed);
-}
-
-function fmResetPanes() {
-  FM.panes[0].path = FM_HOME;
-  FM.panes[1].path = FM_HOME;
-  FM.panes[0].arc = null;
-  FM.panes[1].arc = null;
-  FM.lastPane = 0;
-  FM.owner = -1; FM.sel.clear(); FM.selecting = false;
-  fmSyncActions();
-  fmLoad(0); fmLoad(1);
-}
-
 function fmUp(i) {
   const pane = FM.panes[i];
   if (pane.arc) {
@@ -3283,24 +3280,6 @@ function fmFsOnly() {
 // 旧的文件管理器入口。下面（文件末尾）有同名定义转发到新实现 FX，
 // 函数声明提升会让后者生效，这里的实现实际不再执行 —— 保留是为了
 // 万一新模块加载失败时还有一条退路，不要删。
-function fmOpenFileManagerLegacy() {
-  switchPage('files');
-  fmBoot();
-  fmResetPanes();
-}
-
-function fmStartPick(title, filter, onPick, options) {
-  const opts = options || {};
-  FM.pick = { filter: filter, onPick: onPick, back: opts.back || 'modules', hint: opts.hint || '' };
-  document.getElementById('fmPickText').textContent = title;
-  document.getElementById('fmPick').classList.add('show');
-  switchPage('files');
-  document.getElementById('topbarTitle').textContent = title;
-  fmBoot();
-  fmResetPanes();
-  fmSyncPick();
-}
-
 function fmSyncPick() {
   const bar = document.getElementById('fmPickActions');
   if (!bar) return;
@@ -3347,16 +3326,6 @@ function fmPickChoose(entry) {
 }
 
 let fmBooted = false;
-function fmBoot() {
-  if (!fmBooted) { fmBooted = true; fmInit(); }
-  api('/api/fs/roots').then(info => {
-    FM.builtinRoots = info.roots || [];
-    fmReloadJumps();
-    fmReloadQuick();
-  }).catch(() => {});
-  fmLoad(0); fmLoad(1);
-}
-
 function fmReloadJumps() {
   return fmApi('/api/fs/jumps')
     .then(list => { FM.customRoots = Array.isArray(list) ? list : []; })
@@ -3826,63 +3795,6 @@ async function fmDialogConfirm() {
 
 function fmSelPaths() { return Array.from(FM.sel); }
 
-async function fmZip() {
-  const paths = fmSelPaths();
-  if (!paths.length || !fmFsOnly()) return;
-
-  const owner = FM.owner >= 0 ? FM.owner : FM.lastPane;
-  const dir = FM.panes[owner].path;
-  const base = dir === '/' ? 'archive' : (dir.split('/').filter(Boolean).pop() || 'archive');
-  const suggested = base + '.zip';
-
-  fmDialog('压缩',
-    `<div class="fm-props">把选中的 ${paths.length} 项打包到 ${fmHtml(dir)} 下：</div>` +
-    `<div class="fm-field" style="margin-top:10px;"><label>压缩包名称</label>` +
-    `<input type="text" id="fmZipName" value="${fmHtml(suggested)}" placeholder="archive.zip"></div>` +
-    fmFooter('压缩'),
-    async () => {
-      const input = document.getElementById('fmZipName');
-      const name = ((input && input.value.trim()) || suggested).replace(/\//g, '_');
-      const target = (dir === '/' ? '' : dir) + '/' + name;
-      const added = await fmApi('/api/fs/archive/create', {
-        method: 'POST', headers: FM_JSON,
-        body: JSON.stringify({ archive: target, sources: paths, sub: '' }),
-      });
-      showToast(`已压缩 ${added.length} 项到 ${name}`);
-      fmClearSel();
-      fmLoad(owner);
-    }, '压缩');
-}
-
-async function fmInstallModule() {
-  const paths = fmSelPaths().filter(p => fmIsArchive(p));
-  if (!paths.length) {
-    showToast('请先选中 zip 文件');
-    return;
-  }
-  const names = paths.map(p => p.split('/').pop() || p);
-  const question = paths.length === 1
-    ? '把 ' + names[0] + ' 作为模块安装？重启后生效。'
-    : '一次刷入 ' + paths.length + ' 个模块？重启后生效。\n\n' + names.join('\n');
-  if (!confirm(question)) return;
-
-  await installModulePaths(paths);
-}
-
-async function fmTransfer(kind) {
-  const paths = fmSelPaths();
-  if (!paths.length || !fmFsOnly()) return;
-  const other = FM.owner === 0 ? 1 : 0;
-  const to = FM.panes[other].path;
-
-  const clashes = fmClashes(paths, other);
-  if (clashes.length) {
-    fmAskReplace(clashes, () => fmRunTransfer(kind, paths, to, true));
-    return;
-  }
-  await fmRunTransfer(kind, paths, to, false);
-}
-
 function fmClashes(paths, other) {
   const names = new Set((FM.panes[other].entries || []).map(e => e.name));
   return paths.map(p => p.split('/').pop() || p).filter(name => names.has(name));
@@ -3924,119 +3836,13 @@ async function fmRunTransfer(kind, paths, to, overwrite) {
   }
 }
 
-function fmMkdir() {
-  const paneIndex = FM.lastPane;
-  const dir = FM.panes[paneIndex].path;
-  fmDialog('新建文件夹',
-    `<div class="fm-props">位置：${fmHtml(dir)}</div>` +
-    `<div class="fm-field" style="margin-top:10px;"><label>名称</label><input type="text" id="fmNewDir" placeholder="新文件夹"></div>` +
-    fmFooter('创建'),
-    async () => {
-      const name = document.getElementById('fmNewDir').value.trim();
-      if (!name) return;
-      if (name.includes('/')) throw new Error('名称不能包含 /');
-      await fmApi('/api/fs/mkdir', {
-        method: 'POST', headers: FM_JSON,
-        body: JSON.stringify({ path: dir.replace(/\/$/, '') + '/' + name }),
-      });
-      showToast('已创建'); fmLoad(paneIndex);
-    });
-}
-
-function fmNewFile() {
-  const paneIndex = FM.lastPane;
-  const dir = FM.panes[paneIndex].path;
-  fmDialog('新建文件',
-    `<div class="fm-props">位置：${fmHtml(dir)}</div>` +
-    `<div class="fm-field" style="margin-top:10px;"><label>名称</label><input type="text" id="fmNewFileName" placeholder="新建文件.txt"></div>` +
-    fmFooter('创建'),
-    async () => {
-      const name = document.getElementById('fmNewFileName').value.trim();
-      if (!name) return;
-      if (name.includes('/')) throw new Error('名称不能包含 /');
-      const target = dir.replace(/\/$/, '') + '/' + name;
-      const exists = await fmApi('/api/fs/stat?path=' + fmEsc(target)).then(() => true).catch(() => false);
-      if (exists) throw new Error('已存在同名文件');
-      await fmApi('/api/fs/write', {
-        method: 'POST', headers: FM_JSON, body: JSON.stringify({ path: target, content: '' }),
-      });
-      showToast('已创建'); fmLoad(paneIndex);
-    });
-}
-
 let FM_PROPS_PATH = '';
 let FM_PROPS = null;
 
 /** 从属性页直接跳到所在目录：关掉弹窗、切到那一栏、选中该文件。
  *
  *  以前「目录」只是一行字，想回去得关掉弹窗再一层层点进去。 */
-function fmGotodir(encoded) {
-  const path = decodeURIComponent(encoded);
-  const dir = dirOf(path) || '/';
-  const pane = FM.owner >= 0 ? FM.owner : FM.lastPane;
-  const keep = path;
-  fmDialogClose();
-  fmGo(pane, dir).then(() => {
-    // 目录加载完把原文件选上，省得再找一遍
-    if (FM.panes[pane].entries.some(e => e.path === keep)) {
-      fmBeginSelection(pane, keep);
-    }
-  }).catch(() => {});
-}
-
-function fmChecksum() {
-  const p = FM_PROPS;
-  if (!p || p.is_dir) {
-    fmDialog('校验',
-      `<div class="mt-attr"><div class="mt-row"><div class="mt-k">提示</div>` +
-      `<div class="mt-v">文件夹不做校验</div></div></div>`, null, '关闭');
-    return;
-  }
-  FM_SUMS = null;
-  fmDialog('校验',
-    `<div class="ck-file">${fmHtml(p.name)}</div>` +
-    ['md5', 'sha1', 'sha256', 'crc32'].map(algo =>
-      `<div class="ck-row">` +
-      `<div class="ck-label">${algo === 'crc32' ? 'CRC32' : algo.toUpperCase()}</div>` +
-      `<div class="ck-line"><input class="ck-val" id="ck_${algo}" readonly value="计算中…">` +
-      `<button class="ck-copy" onclick="fmCopySum('${algo}')">复制</button></div>` +
-      `</div>`).join('') +
-    `<div class="ck-row"><div class="ck-label">粘贴并校验</div>` +
-    `<div class="ck-line"><input class="ck-val" id="ck_verify" placeholder="粘贴或长按输入，自动比对" oninput="fmVerifySum()">` +
-    `<button class="ck-copy" onclick="fmPasteVerify()">粘贴</button></div></div>` +
-    `<div class="mt-foot" style="justify-content:space-between;align-items:center;">` +
-    `<label class="mt-chk"><input type="checkbox" id="ck_upper" onchange="fmRenderSums()">大写字母</label>` +
-    `<button class="mt-link" onclick="fmDialogClose()">关闭</button>` +
-    `</div>`,
-    null, '');
-
-  fmApi('/api/fs/checksums?path=' + fmEsc(FM_PROPS_PATH)).then(sums => {
-    FM_SUMS = sums;
-    fmRenderSums();
-  }).catch(e => {
-    ['md5', 'sha1', 'sha256', 'crc32'].forEach(a => {
-      const el = document.getElementById('ck_' + a);
-      if (el) el.value = '失败：' + e.message;
-    });
-  });
-}
-
 let FM_SUMS = null;
-
-function fmRenderSums() {
-  if (!FM_SUMS) return;
-  const upper = document.getElementById('ck_upper');
-  const up = !!(upper && upper.checked);
-  ['md5', 'sha1', 'sha256', 'crc32'].forEach(algo => {
-    const el = document.getElementById('ck_' + algo);
-    if (!el) return;
-    const raw = String(FM_SUMS[algo] || '');
-    // 大小写切换会重建显示，比对结果按原始值重算一遍
-    el.classList.remove('ck-ok');
-    el.value = up ? raw.toUpperCase() : raw;
-  });
-  fmVerifySum();
-}
 
 // 复制到系统剪贴板。
 //
@@ -4095,12 +3901,6 @@ function fmCopyManual(value) {
   showToast('系统不允许写剪贴板，长按文本框手动复制');
 }
 
-function fmCopySum(algo) {
-  const el = document.getElementById('ck_' + algo);
-  if (!el || !el.value) return;
-  fmCopy(el.value, algo.toUpperCase() + ' 已复制');
-}
-
 // 读系统剪贴板。返回 Promise<string|null>，null = 拿不到（调用方自己提示）。
 // 顺序：ksu_clip 桥（WebView 里唯一稳的）→ navigator.clipboard → null。
 // 所有需要粘贴的地方都走这里，别再各写一份。
@@ -4138,10 +3938,6 @@ function fmPasteInto(id) {
   });
 }
 
-function fmPasteVerify() {
-  fmPasteInto('ck_verify');
-}
-
 // 粘贴进来的值跟哪一个对得上，就提示是哪种校验
 function fmVerifySum() {
   const input = document.getElementById('ck_verify');
@@ -4166,65 +3962,6 @@ function fmVerifySum() {
   }
 }
 
-function fmMtimeDialog() {
-  const paths = fmSelPaths();
-  const single = paths.length === 1;
-  const p = single ? (FM_PROPS || null) : null;
-  const isDir = !!(p && p.is_dir);
-  const cur = p ? fmTime(p.mtime) : '';
-  // 底部按钮必须和输入框一起拼进初始 HTML：
-  // 事后 body.innerHTML += 会重建 DOM，用户已经输入的字符会被冲掉。
-  fmDialog('修改时间',
-    (!single
-      ? `<div class="fm-props" style="margin-bottom:10px;color:var(--text-secondary);">` +
-        `将对选中的 ${paths.length} 项同时修改。</div>`
-      : '') +
-    `<div class="mt-field"><input type="text" id="fmMtime" value="${fmHtml(cur)}" placeholder="2026-11-25 12:21:56"></div>` +
-    (!single || isDir
-      ? `<label class="mt-chk"><input type="checkbox" id="m_files">同时应用到所有子文件</label>` +
-        `<label class="mt-chk"><input type="checkbox" id="m_dirs">同时应用到所有子文件夹</label>`
-      : '') +
-    `<div class="mt-foot">` +
-    `<button class="mt-link" onclick="fmMtimeNow()">当前时间</button>` +
-    `<button class="mt-link" onclick="fmMtimeApply()">确定</button>` +
-    `</div>`,
-    null, '');
-}
-
-function fmMtimeNow() {
-  const el = document.getElementById('fmMtime');
-  if (el) el.value = fmtDate(Date.now() / 1000);
-}
-
-async function fmMtimeApply() {
-  const el = document.getElementById('fmMtime');
-  const anno = el ? el.value.trim() : '';
-  const sec = parseDate(anno);
-  if (!sec) { showToast('时间格式应为 YYYY-MM-DD HH:mm:ss'); return; }
-  // 后端一次只收一个 path，批量时循环改；以前批量进来只会改 FM_PROPS_PATH（可能是空），
-  // 看着点了确定却什么都没发生。
-  const paths = fmSelPaths();
-  if (!paths.length) { showToast('没有选中文件'); return; }
-  const body = {
-    mtime: sec,
-    recurse_files: !!(document.getElementById('m_files') || {}).checked,
-    recurse_dirs: !!(document.getElementById('m_dirs') || {}).checked,
-  };
-  try {
-    for (const p of paths) {
-      await fmApi('/api/fs/mtime', {
-        method: 'POST', headers: FM_JSON,
-        body: JSON.stringify(Object.assign({}, body, { path: p })),
-      });
-    }
-    showToast(paths.length > 1 ? `已修改 ${paths.length} 项时间` : '已修改');
-    fmDialogClose();
-    fmLoad(0); fmLoad(1);
-  } catch (e) {
-    showToast('失败：' + e.message);
-  }
-}
-
 function fmtDate(sec) {
   const d = new Date(sec * 1000);
   const p2 = n => String(n).padStart(2, '0');
@@ -4239,55 +3976,6 @@ function parseDate(text) {
 }
 
 // ---- MT 风格权限对话框：读/写/执行 × 所有者/用户组/其它 ----
-function fmPermDialog(perm, isDir) {
-  // 从属性页点进来时不传参，自己从 FM_PROPS 取；批量属性时 FM_PROPS 是 null，
-  // 那就从 0 开始，绝不拿上一个文件的权限当默认值。
-  const fromProps = perm === undefined || perm === null;
-  const props = FM_PROPS || null;
-  const src = fromProps ? (props ? props.perm : 0) : perm;
-  const dir = (isDir === undefined || isDir === null) ? !!(props && props.is_dir) : !!isDir;
-  const many = fmSelPaths().length > 1;
-  // 只接受权限位（0666 这种）；传完整 st_mode 会把类型位带进复选框
-  const mode = (Number(src) || 0) & 0o7777;
-  const box = (bit, id, label) =>
-    `<div class="mt-perm-cell"><label><input type="checkbox" id="${id}" data-bit="${bit}"${(mode & bit) ? ' checked' : ''}><span>${label}</span></label></div>`;
-  fmDialog('权限',
-    `<div class="mt-perm">` +
-    `<div class="mt-perm-head"><div></div><div>读</div><div>写</div><div>执行</div></div>` +
-    `<div class="mt-perm-row"><div class="mt-perm-label">所有者</div>` +
-    box(0o400, 'p_ur', '') + box(0o200, 'p_uw', '') + box(0o100, 'p_ux', '') + `</div>` +
-    `<div class="mt-perm-row"><div class="mt-perm-label">用户组</div>` +
-    box(0o040, 'p_gr', '') + box(0o020, 'p_gw', '') + box(0o010, 'p_gx', '') + `</div>` +
-    `<div class="mt-perm-row"><div class="mt-perm-label">其它</div>` +
-    box(0o004, 'p_or', '') + box(0o002, 'p_ow', '') + box(0o001, 'p_ox', '') + `</div>` +
-    `<div class="mt-perm-special">---- 特殊权限 ----</div>` +
-    `<div class="mt-perm-special-row">` +
-    `<label class="mt-chk"><input type="checkbox" id="p_suid"${(mode & 0o4000) ? ' checked' : ''}>设置UID</label>` +
-    `<label class="mt-chk"><input type="checkbox" id="p_sgid"${(mode & 0o2000) ? ' checked' : ''}>设置GID</label>` +
-    `<label class="mt-chk"><input type="checkbox" id="p_sticky"${(mode & 0o1000) ? ' checked' : ''}>粘滞</label>` +
-    `</div>` +
-    (many
-      ? `<div class="fm-props" style="color:var(--text-secondary);margin-top:8px;">` +
-        `批量修改：下面每格都不勾就是 000（没有任何权限），想保留哪一项就勾哪一项。</div>`
-      : '') +
-    `<div class="mt-perm-preview" id="p_preview">${permText(mode, dir)}</div>` +
-    (dir || many
-      ? `<label class="mt-chk"><input type="checkbox" id="p_files">同时应用到所有子文件</label>` +
-        `<label class="mt-chk"><input type="checkbox" id="p_dirs">同时应用到所有子文件夹</label>`
-      : '') +
-    `</div>` +
-    `<div class="mt-foot">` +
-    `<button class="mt-link" onclick="fmPermApply()">确定</button>` +
-    `</div>`,
-    null, '');
-  document.querySelectorAll('.mt-perm input[type=checkbox]').forEach(el => {
-    el.addEventListener('change', () => {
-      const preview = document.getElementById('p_preview');
-      if (preview) preview.textContent = permText(fmPermValue(), dir);
-    });
-  });
-}
-
 function fmPermValue() {
   let v = 0;
   document.querySelectorAll('.mt-perm input[data-bit]').forEach(el => {
@@ -4299,123 +3987,10 @@ function fmPermValue() {
   return v;
 }
 
-function permText(mode, isDir) {
-  const rwx = (shift, sBit, sChar) => {
-    let s = '';
-    s += (mode & (0o4 << shift)) ? 'r' : '-';
-    s += (mode & (0o2 << shift)) ? 'w' : '-';
-    if (mode & sBit) s += sChar;
-    else s += (mode & (0o1 << shift)) ? 'x' : '-';
-    return s;
-  };
-  const type = isDir ? 'd' : '-';
-  const text = type + rwx(6, 0o4000, 's') + rwx(3, 0o2000, 's') + rwx(0, 0o1000, 't');
-  return `${text}(${(mode & 0o7777).toString(8)})`;
-}
-
-async function fmPermApply() {
-  const mode = fmPermValue().toString(8);
-  const paths = fmSelPaths();
-  if (!paths.length) return;
-  // 批量模式下从 000 起算，一格不勾就真的是 000。这种「手滑把所有人权限清空」
-  // 的操作必须再确认一次。
-  if (paths.length > 1 && mode === '0') {
-    if (!confirm(`要把这 ${paths.length} 项的权限都设成 000（全部无权限）吗？`)) return;
-  }
-  fmApi('/api/fs/chmod', {
-    method: 'POST', headers: FM_JSON,
-    body: JSON.stringify({
-      paths, mode,
-      recurse_files: !!(document.getElementById('p_files') || {}).checked,
-      recurse_dirs: !!(document.getElementById('p_dirs') || {}).checked,
-    }),
-  }).then(() => {
-    showToast('已修改权限');
-    fmDialogClose();
-    if (FM_PROPS_PATH) fmApi('/api/fs/props?path=' + fmEsc(FM_PROPS_PATH)).then(p => { FM_PROPS = p; }).catch(() => {});
-    fmLoad(0); fmLoad(1);
-  }).catch(e => showToast('失败：' + e.message));
-}
 
 // ---- 所有者与用户组：MT 是同一个页面，两个下拉 + 两个递归勾 ----
 // 之前拆成 fmOwnerPicker / fmGroupPicker 两个页面，和 MT 不一致，属性页点哪个
 // 都要跳两次，这里合成一个。
-function fmOwnerGroupPage() {
-  const paths = fmSelPaths();
-  if (!paths.length) return;
-  const single = paths.length === 1;
-  const p = single ? (FM_PROPS || null) : null;
-  const uid = p ? p.uid : null;
-  const gid = p ? p.gid : null;
-  const uName = p ? p.user_name : '';
-  const gName = p ? p.group_name : '';
-  const isDir = !!(p && p.is_dir);
-
-  fmDialog('所有者与用户组',
-    (single
-      ? ''
-      : `<div class="fm-props" style="margin-bottom:10px;color:var(--text-secondary);">` +
-        `将对选中的 ${paths.length} 项同时修改。</div>`) +
-    `<div class="mt-field"><label class="mt-k">所有者</label>` +
-    `<select class="mt-select" id="og_uid"></select></div>` +
-    `<div class="mt-field"><label class="mt-k">用户组</label>` +
-    `<select class="mt-select" id="og_gid"></select></div>` +
-    (!single || isDir
-      ? `<label class="mt-chk"><input type="checkbox" id="og_files">同时应用到所有子文件</label>` +
-        `<label class="mt-chk"><input type="checkbox" id="og_dirs">同时应用到所有子文件夹</label>`
-      : '') +
-    `<div class="mt-foot">` +
-    `<button class="mt-link" onclick="fmOwnerGroupApply()">确定</button>` +
-    `</div>`,
-    null, '');
-
-  // 下拉内容来自后端两个列表；选中项按当前 uid/gid 定位
-  Promise.all([fmApi('/api/fs/users'), fmApi('/api/fs/groups')]).then(([users, groups]) => {
-    const fill = (id, list, cur, fallbackName) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const items = list || [];
-      // 当前值可能不在列表里（比如 uid 不在 passwd 里），补一条进去，别让选中项丢失
-      if (cur !== null && cur !== undefined && !items.some(it => it.id === cur)) {
-        items.unshift({ id: cur, name: fallbackName || String(cur), label: '' });
-      }
-      // 批量时没有「当前值」：先给一条空值「不修改」，不选就什么都不改，
-      // 免得手一滑点了确定就把一堆文件的所有者换成列表第一个用户。
-      const head = (cur === null || cur === undefined)
-        ? `<option value="" selected>（不修改）</option>`
-        : '';
-      el.innerHTML = head + items.map(it =>
-        `<option value="${it.id}"${it.id === cur ? ' selected' : ''}>` +
-        `${fmHtml(it.name)} - ${it.id}</option>`).join('');
-    };
-    fill('og_uid', users, uid, uName);
-    fill('og_gid', groups, gid, gName);
-  }).catch(e => showToast('读取列表失败：' + e.message));
-}
-
-function fmOwnerGroupApply() {
-  const paths = fmSelPaths();
-  if (!paths.length) return;
-  const uEl = document.getElementById('og_uid');
-  const gEl = document.getElementById('og_gid');
-  const body = {
-    paths,
-    recurse_files: !!(document.getElementById('og_files') || {}).checked,
-    recurse_dirs: !!(document.getElementById('og_dirs') || {}).checked,
-  };
-  if (uEl && uEl.value !== '') body.uid = Number(uEl.value);
-  if (gEl && gEl.value !== '') body.gid = Number(gEl.value);
-  fmApi('/api/fs/chown', {
-    method: 'POST', headers: FM_JSON, body: JSON.stringify(body),
-  }).then(() => {
-    showToast('已修改所有者');
-    fmDialogClose();
-    if (FM_PROPS_PATH) fmApi('/api/fs/props?path=' + fmEsc(FM_PROPS_PATH)).then(p => { FM_PROPS = p; }).catch(() => {});
-    fmLoad(0); fmLoad(1);
-  }).catch(e => showToast('失败：' + e.message));
-}
-
-
 function fmAllRoots() {
   return (FM.builtinRoots || []).map(r => ({ name: r.label, path: r.path, builtin: true }))
     .concat((FM.customRoots || []).map(r => ({ name: r.name, path: r.path, builtin: false })));
@@ -4487,89 +4062,9 @@ async function fmUpload() {
   fmLoad(0);
 }
 
-async function fmExtract() {
-  const paths = fmSelPaths();
-  if (!paths.length || FM.owner < 0) return;
-  const owner = FM.owner;
-  const other = 1 - owner;
-  const dest = FM.panes[other].path;
-  const openArc = FM.panes[owner].arc;
-
-  if (openArc) {
-    try {
-      const written = await fmApi('/api/fs/extract', {
-        method: 'POST', headers: FM_JSON,
-        body: JSON.stringify({ archive: openArc.path, dest, entries: paths }),
-      });
-      showToast(`已解压 ${written.length} 个文件到 ${dest}`);
-      fmClearSel();
-      fmLoad(other);
-    } catch (e) {
-      showToast('解压失败：' + e.message);
-    }
-    return;
-  }
-
-  let total = 0;
-  for (const archive of paths) {
-    try {
-      const written = await fmApi('/api/fs/extract', {
-        method: 'POST', headers: FM_JSON,
-        body: JSON.stringify({ archive, dest, entries: [] }),
-      });
-      total += written.length;
-    } catch (e) {
-      showToast(archive.split('/').pop() + ' 解压失败：' + e.message);
-    }
-  }
-  if (total) showToast(`已解压 ${total} 个文件到 ${dest}`);
-  fmClearSel();
-  fmLoad(0); fmLoad(1);
-}
-
-async function fmAddToArchive() {
-  const paths = fmSelPaths();
-  if (!paths.length || FM.owner < 0) return;
-  const other = 1 - FM.owner;
-  const arc = FM.panes[other].arc;
-  if (!arc) return;
-  const name = arc.path.split('/').pop();
-  try {
-    const written = await fmApi('/api/fs/archive/add', {
-      method: 'POST', headers: FM_JSON,
-      body: JSON.stringify({ archive: arc.path, sources: paths, sub: arc.sub || '' }),
-    });
-    showToast(`已加入 ${written.length} 项到 ${name}`);
-    fmClearSel();
-    fmLoad(other);
-  } catch (e) {
-    showToast('加入压缩包失败：' + e.message);
-  }
-}
-
 function fmQuickHas(path) { return (FM.quickRun || []).some(r => r.path === path); }
 
 function fmQuickName(path) { return path.split('/').pop() || path; }
-
-async function fmAddToQuick() {
-  const paths = fmSelPaths();
-  if (!paths.length) return;
-
-  const removing = paths.every(fmQuickHas);
-  if (removing) {
-    FM.quickRun = (FM.quickRun || []).filter(r => !paths.includes(r.path));
-  } else {
-    FM.quickRun = (FM.quickRun || []).concat(
-      paths.filter(p => !fmQuickHas(p)).map(p => ({ name: fmQuickName(p), path: p })));
-  }
-  fmClearSel();
-  await fmSaveQuick();
-  const names = paths.map(fmQuickName).join('、');
-  const settled = removing ? paths.every(p => !fmQuickHas(p)) : paths.every(fmQuickHas);
-  showToast(settled
-    ? (removing ? '已移出便捷执行：' + names : '已加入便捷执行：' + names)
-    : '保存失败，列表没有变');
-}
 
 function fmQuickDialog() {
   const items = FM.quickRun || [];
@@ -4628,15 +4123,6 @@ async function fmQuickRemove(encoded) {
 
 
 const FM_SEARCH = { pane: 0, root: '', query: '', results: null, error: '', running: false };
-
-function fmSearchOpen() {
-  FM_SEARCH.pane = FM.lastPane;
-  FM_SEARCH.root = FM.panes[FM.lastPane].path;
-  FM_SEARCH.results = null;
-  FM_SEARCH.error = '';
-  FM_SEARCH.running = false;
-  fmSearchDialog();
-}
 
 function fmSearchDialog() {
   let body = `<div class="fm-props">在 ${fmHtml(FM_SEARCH.root)} 下找名字里含有它的东西` +
@@ -5351,16 +4837,6 @@ async function fmAppExtract() {
   }
 }
 
-function fmOpenAsChosen(kind) {
-  const paths = fmSelPaths();
-  if (paths.length !== 1 || FM.owner < 0) { fmDialogClose(); return; }
-  const pane = FM.panes[FM.owner];
-  const entry = pane.entries.find(e => e.path === paths[0]);
-  fmDialogClose();
-  if (!entry) return;
-  fmOpenFile(entry, pane.arc, kind);
-}
-
 function fmEditorNumbers(text) {
   const body = document.getElementById('fmEditorText');
   const gutter = document.getElementById('fmEditorGutter');
@@ -5399,52 +4875,6 @@ function fmEditorClose() {
   FM.editorPath = '';
   FM.editorArc = null;
 }
-
-async function fmEditorPaste() {
-  const body = document.getElementById('fmEditorText');
-  body.focus();
-  const text = await fmReadClipboard();
-  if (text === null) {
-    showToast('长按编辑区，用系统菜单粘贴');
-    return;
-  }
-  if (!text) {
-    showToast('剪贴板是空的');
-    return;
-  }
-  body.setRangeText(text, body.selectionStart, body.selectionEnd, 'end');
-  fmEditorNumbers();
-}
-
-async function fmEditorSave() {
-  if (!FM.editorPath) return;
-  const content = document.getElementById('fmEditorText').value;
-  const arc = FM.editorArc;
-  try {
-    if (arc) {
-      await fmApi('/api/fs/archive/write', {
-        method: 'POST', headers: FM_JSON,
-        body: JSON.stringify({ archive: arc.path, entry: FM.editorPath, content }),
-      });
-      showToast('已保存到压缩包');
-      fmEditorClose();
-      const owner = FM.panes.findIndex(p => p.arc && p.arc.path === arc.path);
-      if (owner >= 0) fmLoad(owner);
-      return;
-    }
-    await fmApi('/api/fs/write', {
-      method: 'POST', headers: FM_JSON,
-      body: JSON.stringify({ path: FM.editorPath, content }),
-    });
-    showToast('已保存');
-    fmEditorClose();
-    fmLoad(0); fmLoad(1);
-  } catch (e) {
-    showToast('保存失败：' + e.message);
-  }
-}
-
-
 
 const TERM = { id: 0, timer: null, pty: false };
 
@@ -5577,27 +5007,6 @@ async function fmTermKill() {
     });
   } catch (e) { }
 }
-
-async function fmTermClose() {
-  document.getElementById('fmTerm').classList.remove('show');
-  await fmTermKill();
-}
-
-async function fmRun() {
-  const paths = fmSelPaths();
-  if (!paths.length || !fmFsOnly()) return;
-  const owner = FM.owner >= 0 ? FM.owner : FM.lastPane;
-  const cwd = FM.panes[owner].path;
-  fmClearSel();
-
-  await fmTermOpen(cwd);
-  if (!TERM.id) return;
-  // 多选就一次性交给 ksu_run 依次跑（它自己 for 循环），一条命令，不分多行。
-  const command = fmRunCommand(paths[0], paths.slice(1)) + '\n';
-  if (!TERM.pty) fmTermPrint('$ ' + command);
-  await fmTermSendRaw(command);
-}
-
 
 /** 全局兜底：网页端跑在 Via 的 WebView 里，没有控制台可看。
  *
@@ -5743,19 +5152,6 @@ function sortEntries(entries, sort) {
  * 把路径拆成 MT 那种面包屑段。根固定叫「/」，每一段带自己的绝对路径。
  * @returns {Array<{name:string, path:string}>}
  */
-function crumbs(path) {
-  const clean = String(path || '/').replace(/\/+$/, '') || '/';
-  if (clean === '/') return [{ name: '/', path: '/' }];
-  const parts = clean.split('/').filter(Boolean);
-  const out = [{ name: '/', path: '/' }];
-  let acc = '';
-  for (const p of parts) {
-    acc += '/' + p;
-    out.push({ name: p, path: acc });
-  }
-  return out;
-}
-
 function parentOf(path) {
   const clean = String(path || '/').replace(/\/+$/, '') || '/';
   if (clean === '/') return '/';
@@ -6033,16 +5429,6 @@ function sortSheetHTML(sort) {
 }
 
 /** 视图切换：列表 / 宫格。 */
-function viewSheetHTML(view) {
-  return sheetHTML({
-    title: '视图',
-    items: [
-      { type: 'radio', icon: 'view', label: '列表', on: view !== 'grid', onclick: "fxSetView('list')" },
-      { type: 'radio', icon: 'view', label: '宫格', on: view === 'grid', onclick: "fxSetView('grid')" },
-    ],
-  });
-}
-
 /* ===== dialogs.js ===== */
 // MT 风格文件管理器 —— 轻量对话框（提示 / 确认 / 输入 / 搜索 / 已选清单）
 // 全部基于同一个 fxModal，样式与底部面板一致。
@@ -6418,14 +5804,6 @@ function fxToggle(path) {
 /** 当前面板的条目（含 .. 偏移）。 */
 function fxEntryOf(paneIndex, path) {
   return (FX.panes[paneIndex].entries || []).find(e => e.path === path);
-}
-
-function fxSelectRange(paneIndex, from, to) {
-  const list = FX.panes[paneIndex].entries || [];
-  const lo = Math.min(from, to), hi = Math.max(from, to);
-  FX.sel.clear();
-  for (let i = lo; i <= hi; i++) if (list[i]) FX.sel.add(list[i].path);
-  fxRenderAll();
 }
 
 /** 全选 / 取消全选（同一个入口，按当前状态切换）。 */
@@ -6904,14 +6282,6 @@ function fxPathSheet() {
   }
 }
 
-async function fxPathPrompt() {
-  const p = FX.panes[FX.active];
-  const cur = p ? (p.arc ? p.arc.path : p.path) : '/';
-  const v = await fxPrompt('跳转到路径', '路径', cur, '/sdcard');
-  if (!v) return;
-  fxGoTo(v.trim());
-}
-
 /** 用默认方式打开当前选中的那一个。 */
 function fxOpenDefault() {
   const paths = fxSelPaths();
@@ -7020,27 +6390,6 @@ async function fxRootsSheetMT() {
 }
 
 /** 回收站：MT 删文件先丢回收站。后端没有这套，这里做成提示 + 直接删除的确认。 */
-function fxTrashSheet() {
-  fxSheet(sheetHTML({
-    title: '回收站',
-    items: [
-      { icon: 'info', label: '当前为直接删除模式',
-        sub: '后端不支持回收站',
-        onclick: 'fxSheetClose();fxToast(\'删除操作不可恢复，请谨慎\')' },
-      { icon: 'trash', label: '清空选择并返回', danger: true, onclick: 'fxSheetClose();fxClearSel()' },
-    ],
-  }));
-}
-
-function fxMoreSheet() {
-  const items = [];
-  if (FX.clip) items.push({ icon: 'paste', label: '粘贴（' + FX.clip.paths.length + ' 项）', onclick: 'fxSheetClose();fxPaste()' });
-  items.push({ icon: 'folder', label: '快速跳转', onclick: 'fxSheetClose();fxRootsSheet()' });
-  items.push({ icon: 'refresh', label: '刷新', onclick: 'fxSheetClose();fxLoad(FX.active)' });
-  items.push({ icon: 'check', label: '全选', onclick: 'fxSheetClose();fxToggleSelectAll()' });
-  fxSheet(sheetHTML({ title: '更多', items }));
-}
-
 /* ===== props.js ===== */
 // MT 风格文件管理器 —— 属性页 / 权限 / 所有者 / 压缩解压 / 快速跳转
 // 属性页按 MT 的分组来：基本信息 / 时间 / 权限与属主 / 文件信息 / APK / 图片，
@@ -7054,8 +6403,6 @@ function fxKv(k, v, action) {
     + (action ? '<div class="fx-kv-arrow">›</div>' : '')
     + `</div>`;
 }
-
-function fxGroup(title) { return `<div class="fx-group">${esc(title)}</div>`; }
 
 async function fxPropsSelected() {
   const paths = fxSelPaths();
@@ -7132,7 +6479,6 @@ function fxPropsBody(p) {
     if (a.cert_sha256) rows.push(['证书 SHA-256', `<span class="fx-mono">${esc(a.cert_sha256)}</span>`]);
   }
   if (p.image) rows.push(['分辨率', esc(p.image.width + ' × ' + p.image.height)]);
-  if (p.selinux) rows.push(['SELinux', `<span class="fx-mono">${esc(p.selinux)}</span>`]);
 
   return '<div class="fx-attr">' + rows.map(([k, v, act]) =>
     `<div class="fx-kv${act ? ' fx-kv-tap' : ''}"${act ? ` onclick="${act}"` : ''}>`
@@ -7239,6 +6585,140 @@ async function applyPerm(many) {
 }
 
 /* ===== ops.js ===== */
+
+// MT 的「校验」：上排文件名，中间四种算法各一行（只读值 + 复制），
+// 下面「粘贴并校验」输入框 + 粘贴按钮，底部「大写字母」开关 + 关闭。
+// 之前属性页的「校验」按钮指向一个不存在的函数（重写时弄丢了），点了当然没反应。
+async function fxChecksum(p) {
+  if (!p || p.is_dir) { fxToast('文件夹不做校验'); return; }
+
+  const row = (label, id) =>
+    `<div class="fx-ck-row">`
+    + `<div class="fx-ck-label">${label}</div>`
+    + `<div class="fx-ck-line">`
+    + `<input class="fx-ck-val" id="${id}" readonly value="计算中…">`
+    + `<button class="fx-ck-copy" data-algo="${id}">复制</button>`
+    + `</div></div>`;
+
+  fxModal({
+    title: '校验',
+    body: `<div class="fx-ck-file">${esc(p.name)}</div>`
+      + row('MD5', 'ckMd5')
+      + row('SHA1', 'ckSha1')
+      + row('SHA256', 'ckSha256')
+      + row('CRC32', 'ckCrc32')
+      + `<div class="fx-ck-row"><div class="fx-ck-label">粘贴并校验</div>`
+      + `<div class="fx-ck-line"><input class="fx-ck-val" id="ckVerify" placeholder="粘贴或长按输入，自动比对">`
+      + `<button class="fx-ck-copy" id="ckPaste">粘贴</button></div></div>`,
+    buttons: [{ label: '关闭', value: true, primary: true }],
+    onOpen: root => {
+      // MT 的校验是浅色底
+      const dlg = root.querySelector('.fx-dlg');
+      if (dlg) dlg.classList.add('is-light');
+      // 大写开关放在底部左侧
+      const foot = root.querySelector('.fx-dlg-foot');
+      if (foot) {
+        foot.insertAdjacentHTML('afterbegin',
+          `<label class="fx-ck-upper"><input type="checkbox" id="ckUpper">大写字母</label>`);
+        const up = root.querySelector('#ckUpper');
+        if (up) up.addEventListener('change', () => fxRenderSums());
+      }
+      root.querySelectorAll('.fx-ck-copy[data-algo]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const el = document.getElementById(btn.dataset.algo);
+          if (el) copyText(el.value, '已复制 ' + btn.dataset.algo.replace('ck', ''));
+        });
+      });
+      const paste = root.querySelector('#ckPaste');
+      if (paste) paste.addEventListener('click', async () => {
+        const v = await readClipboard();
+        const el = document.getElementById('ckVerify');
+        if (el && v) { el.value = v.trim(); fxVerifySum(); }
+      });
+      const verify = root.querySelector('#ckVerify');
+      if (verify) verify.addEventListener('input', fxVerifySum);
+
+      // 取校验值
+      fxApi('/api/fs/checksums?path=' + encodeURIComponent(p.path))
+        .then(sums => { FX_SUMS = sums || {}; fxRenderSums(); })
+        .catch(e => {
+          ['ckMd5', 'ckSha1', 'ckSha256', 'ckCrc32'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '失败：' + e.message;
+          });
+        });
+    },
+  });
+}
+
+let FX_SUMS = null;
+
+function fxRenderSums() {
+  if (!FX_SUMS) return;
+  const upEl = document.getElementById('ckUpper');
+  const up = !!(upEl && upEl.checked);
+  [['ckMd5', 'md5'], ['ckSha1', 'sha1'], ['ckSha256', 'sha256'], ['ckCrc32', 'crc32']]
+    .forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const raw = String(FX_SUMS[key] || '');
+      el.value = up ? raw.toUpperCase() : raw.toLowerCase();
+    });
+  fxVerifySum();
+}
+
+/** 把粘贴进来的值跟四种算法比对，对上了就把那一行标绿。 */
+function fxVerifySum() {
+  const input = document.getElementById('ckVerify');
+  if (!input) return;
+  const want = String(input.value || '').trim().toLowerCase();
+  [['ckMd5'], ['ckSha1'], ['ckSha256'], ['ckCrc32']].forEach(([id]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove('ok');
+    if (want && el.value.toLowerCase() === want) el.classList.add('ok');
+  });
+}
+
+/** 复制文本：先试 Clipboard API，不行退回 textarea + execCommand。 */
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(String(text));
+      fxToast('已复制');
+      return true;
+    }
+  } catch (e) { /* 落到下面的兜底 */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = String(text);
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    fxToast(ok ? '已复制' : '复制失败，请手动选中');
+    return ok;
+  } catch (e) {
+    fxToast('复制失败：' + e.message);
+    return false;
+  }
+}
+
+/** 读剪贴板：不支持时给一句人话。 */
+async function readClipboard() {
+  try {
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      return await navigator.clipboard.readText();
+    }
+  } catch (e) {
+    fxToast('读不到剪贴板（浏览器不允许）');
+    return '';
+  }
+  fxToast('这个浏览器不支持读剪贴板，请手动长按粘贴');
+  return '';
+}
+
 // MT 风格文件管理器 —— 剩余操作：压缩 / 解压 / 校验 / 属主 / 改时间 / 快速跳转 / 安装
 
 async function fxZipSelected() {
@@ -7269,26 +6749,6 @@ async function fxExtractSelected() {
     fxClearSel();
     fxLoad(other);
   } catch (e) { fxToast('解压失败：' + e.message); }
-}
-
-async function fxChecksum(p) {
-  fxModal({ title: '校验值', body: '<div class="fx-dlg-text">计算中…</div>', buttons: [{ label: '关闭', value: true }] });
-  try {
-    const sums = await fxApi('/api/fs/checksums?path=' + encodeURIComponent(p.path));
-    const row = (label, key) => `<div class="fx-sum">`
-      + `<div class="fx-sum-k">${label}</div>`
-      + `<input class="fx-sum-v" readonly value="${esc(sums[key] || '—')}">`
-      + `</div>`;
-    fxModal({
-      title: p.name,
-      body: '<div class="fx-attr">'
-        + row('MD5', 'md5') + row('SHA-1', 'sha1') + row('SHA-256', 'sha256') + row('CRC32', 'crc32')
-        + '</div>',
-      buttons: [{ label: '关闭', value: true, primary: true }],
-    });
-  } catch (e) {
-    fxModal({ title: '校验值', body: `<div class="fx-dlg-text">计算失败：${esc(e.message)}</div>`, buttons: [{ label: '关闭', value: true }] });
-  }
 }
 
 /** MT 的所有者是「一列单选项 + 底部取消/确定」，这里照做。
@@ -7429,16 +6889,6 @@ async function fxRootsSheet() {
 
 // ---------- 装模块 ----------
 
-async function fxInstallSelected() {
-  const paths = fxSelPaths().filter(p => /\.(zip|apk|apks)$/i.test(p));
-  if (!paths.length) { fxToast('选中的不是 zip/apk'); return; }
-  try {
-    for (const p of paths) await fxPostJSON('/api/fs/install', { path: p });
-    fxToast('已提交安装');
-    fxLoad(0); fxLoad(1);
-  } catch (e) { fxToast('安装失败：' + e.message); }
-}
-
 /* ===== shell.js ===== */
 // MT 风格文件管理器 —— 外壳：装配 DOM、绑定事件、对外入口
 
@@ -7452,6 +6902,8 @@ const FX_HTML = `
   <div class="fx-term" id="fxTerm">
     <div class="fx-term-head">
       <div class="fx-term-title" id="fxTermTitle">终端</div>
+      <button class="fx-term-btn" onclick="fxTermCopyAll()">复制全部</button>
+      <button class="fx-term-btn" onclick="fxTermClear()">清屏</button>
       <button class="fx-term-btn" onclick="fxTermInterrupt()">中断</button>
       <button class="fx-term-btn danger" onclick="fxTermClose()">关闭</button>
     </div>
@@ -7834,6 +7286,23 @@ function fxTermSend() {
   fxTermSendRaw(line + '\n');
 }
 
+
+/** 复制终端全部输出。 */
+async function fxTermCopyAll() {
+  const out = document.getElementById('fxTermOut');
+  if (!out) return;
+  const text = out.innerText || out.textContent || '';
+  if (!text.trim()) { fxToast('终端还没有输出'); return; }
+  await copyText(text);
+}
+
+/** 清屏：只清显示，不动会话。 */
+function fxTermClear() {
+  const out = document.getElementById('fxTermOut');
+  if (out) out.textContent = '';
+}
+
+/** 选中某段就复制那一段（长按菜单里也能用）。 */
 /** 中断：往 pty 写 \u0003，等于按 Ctrl-C。 */
 function fxTermInterrupt() {
   fxTermSendRaw('\u0003');
@@ -7914,12 +7383,6 @@ function fxBindTermInput() {
 }
 
 /** 「选文件」模式：给模块安装等处挑一个文件用。 */
-function fxPickFile(title, filter, onPick, startPath) {
-  FX.pick = { filter, onPick };
-  fxOpen(startPath || '/sdcard');
-  fxToast(title + '：点一个文件');
-}
-
 async function fxPrefsRestore() {
   try {
     const p = await fxApi('/api/ui/prefs');
@@ -7952,19 +7415,6 @@ function fxBindVisibility() {
 // 这里只做转发，不动旧逻辑，也不碰旧的 FM 状态对象。
 
 /** 旧的「打开文件」全都集中在 fmOpenFile，这里转成新模块的调用。 */
-function fxLegacyOpenFile(entry, paneIndex) {
-  // 旧实现只认 FM.owner/FM.panes，新模块面板下标语义一致（0 上 / 1 下），
-  // 直接把选中项塞进旧选择集再走旧流程，能保留「模块 zip 直接安装」这些行为。
-  if (typeof FM === 'undefined') { fxToast('无法打开：环境不完整'); return; }
-  FM.panes[paneIndex].entries = FX.panes[paneIndex].entries || [];
-  FM.panes[paneIndex].path = FX.panes[paneIndex].path;
-  FM.owner = paneIndex;
-  FM.sel.clear();
-  FM.sel.add(entry.path);
-  if (typeof fmOpenFile === 'function') { fmOpenFile(entry, null); return; }
-  fxToast('这个文件没有可用的打开方式');
-}
-
 /**
  * 选文件模式。
  * 旧签名：fmStartPick(title, filter, onPick, options)，onPick 收路径数组。
