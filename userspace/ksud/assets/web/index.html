@@ -584,7 +584,9 @@ body.modal-open { overflow: hidden; }
 /* ===== MT 风格文件管理器 ===== */
 /* MT 风格文件管理器
    只新增 --fx-* 变量，不改动原有主题变量，跟着主题自动切换明暗。 */
-#page-files {
+/* 这些变量必须挂在 :root：底部菜单和对话框是插到 body 下的，
+   挂在 #page-files 上它们取不到值，background 就会变成透明（之前就是这个毛病）。 */
+:root {
   --fx-bg: var(--bg-primary);
   --fx-surface: var(--bg-secondary);
   --fx-line: var(--border);
@@ -595,60 +597,49 @@ body.modal-open { overflow: hidden; }
   --fx-sel: var(--accent-light);
   --fx-danger: var(--danger);
   --fx-radius: 12px;
+  /* MT 的抽屉和菜单是实心深灰，不用毛玻璃 */
+  --fx-sheet-bg: #2b2b2d;
+  --fx-sheet-bg2: #232325;
+  --fx-sheet-text: #e8e8ea;
+  --fx-sheet-dim: #9a9a9e;
+  --fx-sheet-line: #3a3a3d;
+  /* 文件管理器页面本身：MT 这里是固定深灰 */
+  --fx-fm-bg: #1b1b1d;
+  --fx-fm-panel: #232325;
+  --fx-fm-line: #333336;
+  --fx-fm-text: #ececee;
+  --fx-fm-dim: #8e8e93;
+  --fx-fm-sel: #2f4a6d;
+}
+[data-theme="light"] {
+  --fx-sheet-bg: #f2f2f5;
+  --fx-sheet-bg2: #e8e8ec;
+  --fx-sheet-text: #1a1a1a;
+  --fx-sheet-dim: #6e6e73;
+  --fx-sheet-line: #d8d8dc;
+}
+#page-files {
   display: none;
   flex-direction: column;
   height: 100%;
   position: relative;
   padding: 0;
-  background: var(--fx-bg);
+  background: var(--fx-fm-bg);
+  color: var(--fx-fm-text);
 }
 #page-files.active { display: flex; }
 
 /* ---------- 地址栏 ---------- */
-.fx-addr {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 6px 8px;
-  background: var(--fx-surface);
-  border-bottom: 0.5px solid var(--fx-line);
-  flex: 0 0 auto;
-}
-.fx-ibtn {
-  position: relative;
-  flex: 0 0 auto;
-  width: 34px; height: 34px;
-  display: inline-flex; align-items: center; justify-content: center;
-  border: 0; border-radius: 9px;
-  background: transparent; color: var(--fx-text2);
-  cursor: pointer;
-}
-.fx-ibtn:active { background: var(--bg-tertiary); }
-.fx-ibtn-badge {
-  position: absolute; left: 50%; bottom: -1px; transform: translateX(-50%);
-  font-size: 8px; line-height: 1; color: var(--fx-text3);
-  white-space: nowrap; pointer-events: none;
-}
-.fx-crumbs {
-  flex: 1 1 auto; min-width: 0;
-  display: flex; align-items: center; gap: 1px;
-  overflow-x: auto; overflow-y: hidden;
-  white-space: nowrap;
-  scrollbar-width: none;
-  padding: 2px 4px;
-  font-size: 13px;
-  /* 长路径时优先看到右端（当前目录），和 MT 一样 */
-  justify-content: flex-end;
-}
-.fx-crumbs::-webkit-scrollbar { display: none; }
-.fx-crumb {
-  flex: 0 0 auto;
-  padding: 4px 6px; border-radius: 7px;
-  color: var(--fx-text2); cursor: pointer;
-}
-.fx-crumb:active { background: var(--bg-tertiary); }
-.fx-crumb.cur { color: var(--fx-text); font-weight: 600; }
-.fx-crumb-sep { flex: 0 0 auto; color: var(--fx-text3); font-size: 11px; }
+
+
+
+
+
+
+
+
+
+
 
 /* ---------- 双栏 ---------- */
 .fx-panes {
@@ -659,14 +650,14 @@ body.modal-open { overflow: hidden; }
 .fx-pane {
   flex: 1 1 0; min-width: 0; min-height: 0;
   display: flex; flex-direction: column;
-  background: var(--fx-surface);
+  background: var(--fx-fm-panel);
   border: 0;
   border-radius: 0;
   overflow: hidden;
   position: relative;
 }
 /* 左右两栏之间一条分隔线（MT 就是一条细线）。用类而不是相邻选择器，稳定些 */
-.fx-pane.fx-pane-right { border-left: 1px solid var(--fx-line); }
+.fx-pane.fx-pane-right { border-left: 1px solid var(--fx-fm-line); }
 /* 活动栏用顶部一条高亮，而不是整圈边框，免得左右栏宽度跳变 */
 .fx-pane.active::before {
   content: '';
@@ -689,37 +680,37 @@ body.modal-open { overflow: hidden; }
 
 /* ---------- 列表行 ---------- */
 .fx-row {
-  display: flex; align-items: center; gap: 10px;
-  padding: 9px 10px;
-  min-height: 46px;
-  border-bottom: 0.5px solid var(--fx-line);
-  font-size: 14px;
+  display: flex; align-items: center; gap: 12px;
+  padding: 6px 10px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--fx-fm-line);
+  font-size: 15px;
   cursor: pointer;
   user-select: none;
   transition: background 0.12s ease;
 }
 .fx-row:last-child { border-bottom: 0; }
-.fx-row.sel { background: var(--fx-sel); }
-.fx-row.sel .fx-row-name { color: var(--fx-accent); font-weight: 600; }
+.fx-row.sel { background: var(--fx-fm-sel); }
+.fx-row.sel .fx-row-name { color: #fff; font-weight: 600; }
 .fx-row.pickable .fx-row-name { color: var(--fx-accent); }
 .fx-row.fx-up { min-height: 40px; color: var(--fx-text2); }
 .fx-row-icon {
-  flex: 0 0 auto; width: 24px; height: 24px;
+  flex: 0 0 auto; width: 38px; height: 38px;
   display: flex; align-items: center; justify-content: center;
-  color: var(--fx-accent);
+  color: #d8d8dc;
+  background: #303033; border-radius: 9px;
 }
-.fx-row.dir .fx-row-icon { color: #e0a80a; }
-[data-theme="dark"] .fx-row.dir .fx-row-icon { color: #f0c040; }
+.fx-row.dir .fx-row-icon { color: #f0c040; }
 .fx-row-main { flex: 1 1 auto; min-width: 0; }
 .fx-row-name {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--fx-text);
+  color: var(--fx-fm-text);
 }
 .fx-link { color: var(--fx-text3); font-size: 12px; }
 .fx-row-meta {
   flex: 0 0 auto;
   display: flex; flex-direction: column; align-items: flex-end;
-  font-size: 11px; line-height: 1.45; color: var(--fx-text3);
+  font-size: 11.5px; line-height: 1.4; color: var(--fx-fm-dim);
   font-variant-numeric: tabular-nums;
   max-width: 42%;
 }
@@ -766,31 +757,44 @@ body.modal-open { overflow: hidden; }
 @keyframes fxSpin { to { transform: rotate(360deg); } }
 
 /* ---------- 底部操作条 ---------- */
+/* 底部条：MT 是五个无文字的图标平铺（返回/前进、加号、交换、上级） */
 .fx-bar {
   flex: 0 0 auto;
-  display: flex; align-items: stretch;
-  background: var(--fx-surface);
-  border-top: 0.5px solid var(--fx-line);
-  padding: 4px 4px calc(4px + var(--safe-bottom));
-  gap: 2px;
+  display: flex; align-items: center; justify-content: space-around;
+  background: var(--fx-fm-bg);
+  border-top: 1px solid var(--fx-fm-line);
+  padding: 6px 4px calc(6px + var(--safe-bottom));
+  gap: 0;
 }
 .fx-bar-btn {
   flex: 1 1 0; min-width: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 2px; padding: 6px 2px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 10px 2px;
   border: 0; border-radius: 10px;
-  background: transparent; color: var(--fx-text2);
-  font-size: 10px; font-family: inherit; cursor: pointer;
+  background: transparent; color: var(--fx-fm-text);
+  font-family: inherit; cursor: pointer;
 }
-.fx-bar-btn:active { background: var(--bg-tertiary); }
-.fx-bar.sel { flex-direction: column; padding: 6px 8px calc(6px + var(--safe-bottom)); gap: 4px; }
+.fx-bar-btn:active { background: #2c2c2f; }
+.fx-bar-btn svg { width: 26px; height: 26px; }
+/* 多选态：上面一条「已选 N 项」，下面一排操作 */
+.fx-bar.sel {
+  flex-direction: column; align-items: stretch;
+  padding: 0 0 calc(0px + var(--safe-bottom));
+  gap: 0;
+}
 .fx-bar-count {
-  display: flex; align-items: center; gap: 8px;
-  padding: 2px 4px; font-size: 13px; font-weight: 600;
-  color: var(--fx-text); cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; font-size: 14px; font-weight: 600;
+  color: var(--fx-fm-text); cursor: pointer;
+  border-bottom: 1px solid var(--fx-fm-line);
 }
-.fx-bar-go { font-size: 11px; font-weight: 600; color: var(--fx-accent); }
-.fx-bar-acts { display: flex; gap: 2px; }
+.fx-bar-go { font-size: 12px; font-weight: 600; color: #4d9cf5; }
+.fx-bar-acts { display: flex; align-items: center; justify-content: space-around; padding: 4px 0; }
+.fx-bar-acts .fx-bar-btn { flex: 1 1 0; }
+.fx-bar-acts .fx-bar-btn span {
+  font-size: 10px; margin-top: 2px; color: var(--fx-fm-dim);
+}
+.fx-bar-acts .fx-bar-btn { flex-direction: column; }
 
 /* ---------- 选中标记：MT 里选中后图标会变成勾 ---------- */
 .fx-row.sel .fx-row-icon,
@@ -809,44 +813,63 @@ body.modal-open { overflow: hidden; }
 .fx-row-icon, .fx-cell-icon { position: relative; }
 
 /* ---------- 底部弹出面板 ---------- */
+/* 抽屉/菜单：实心深灰竖排，跟 MT 一致。左滑出，不是从下面弹。 */
 .fx-sheet-mask {
   position: fixed; inset: 0; z-index: 320;
-  display: flex; align-items: flex-end; justify-content: center;
-  background: rgba(0, 0, 0, 0.4);
+  display: flex; align-items: stretch; justify-content: flex-start;
+  background: rgba(0, 0, 0, 0.45);
   animation: fxFade 0.16s ease-out;
 }
 @keyframes fxFade { from { opacity: 0; } to { opacity: 1; } }
 .fx-sheet {
-  width: 100%; max-width: 600px;
-  background: var(--fx-surface);
-  border-radius: 18px 18px 0 0;
-  padding: 8px 8px calc(8px + var(--safe-bottom));
-  box-shadow: 0 -8px 34px rgba(0, 0, 0, 0.3);
-  animation: fxSheetUp 0.24s cubic-bezier(0.22, 0.9, 0.32, 1.05);
-  max-height: 76vh; overflow-y: auto;
+  width: min(76vw, 340px);
+  /* 先写死一个实心色兜底，再用变量覆盖：
+     万一变量作用域出问题，也不会变成全透明看不清字。 */
+  background: #2b2b2d;
+  background: var(--fx-sheet-bg);
+  border-radius: 0 16px 16px 0;
+  padding: calc(10px + var(--safe-top)) 0 calc(10px + var(--safe-bottom));
+  box-shadow: 8px 0 34px rgba(0, 0, 0, 0.45);
+  animation: fxDrawerIn 0.22s cubic-bezier(0.22, 0.9, 0.32, 1);
+  max-height: 100vh; overflow-y: auto;
+  /* 抽屉不跟着主题透明：MT 就是固定深灰 */
 }
-@keyframes fxSheetUp { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes fxDrawerIn { from { transform: translateX(-100%); } to { transform: none; } }
 .fx-sheet-title {
-  padding: 8px 10px 10px; font-size: 13px; font-weight: 600;
-  color: var(--fx-text2); text-align: center;
+  padding: 10px 20px 14px; font-size: 15px; font-weight: 600;
+  color: #e8e8ea;
+  color: var(--fx-sheet-text);
+  text-align: left;
 }
-.fx-sheet-body { display: flex; flex-direction: column; gap: 2px; }
+.fx-sheet-body { display: flex; flex-direction: column; }
+/* 每一行：图标 + 大字 + 右侧箭头 */
 .fx-sheet-item {
-  display: flex; align-items: center; gap: 12px;
-  width: 100%; min-height: 48px; padding: 0 12px;
-  border: 0; border-radius: 10px; background: transparent;
-  color: var(--fx-text); font-size: 14px; font-family: inherit;
+  display: flex; align-items: center; gap: 18px;
+  width: 100%; min-height: 58px; padding: 0 20px;
+  border: 0; background: transparent;
+  color: #e8e8ea;
+  color: var(--fx-sheet-text);
+  font-size: 17px; font-family: inherit;
   text-align: left; cursor: pointer;
 }
-.fx-sheet-item:active { background: var(--bg-tertiary); }
+.fx-sheet-item .fx-sheet-ico { color: #9a9a9e; color: var(--fx-sheet-dim); }
+.fx-sheet-item:active { background: var(--fx-sheet-bg2); }
 .fx-sheet-item.on { color: var(--fx-accent); }
-.fx-sheet-item.danger { color: var(--fx-danger); }
+.fx-sheet-item.danger { color: #ff5f56; }
 .fx-sheet-item.off { opacity: 0.4; pointer-events: none; }
-.fx-sheet-ico { flex: 0 0 auto; display: flex; color: inherit; }
+.fx-sheet-ico { flex: 0 0 auto; display: flex; color: var(--fx-sheet-dim); }
+.fx-sheet-item.on .fx-sheet-ico, .fx-sheet-item.danger .fx-sheet-ico { color: inherit; }
 .fx-sheet-txt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fx-sheet-sub { flex: 0 0 auto; font-size: 11px; color: var(--fx-text3); }
-.fx-sheet-mark { flex: 0 0 auto; display: flex; }
-
+.fx-sheet-sub { flex: 0 0 auto; font-size: 13px; color: var(--fx-sheet-dim); }
+.fx-sheet-mark {
+  flex: 0 0 auto; display: flex; color: var(--fx-sheet-dim);
+  width: 14px; justify-content: flex-end;
+}
+/* 有子菜单的行（比如「隐藏文件」）右侧显示三角 */
+.fx-sheet-item.has-sub .fx-sheet-mark::after {
+  content: '›'; font-size: 22px; line-height: 1;
+}
+.fx-sheet-sep { height: 1px; background: var(--fx-sheet-line); margin: 6px 0; }
 /* ---------- 对话框 ---------- */
 .fx-dlg-mask {
   position: fixed; inset: 0; z-index: 340;
@@ -1000,9 +1023,20 @@ body.modal-open { overflow: hidden; }
   flex: 1 1 auto; min-height: 0; margin: 0; padding: 10px;
   overflow: auto; white-space: pre-wrap; word-break: break-all;
   font-family: ui-monospace, Menlo, Consolas, monospace;
-  font-size: 12px; line-height: 1.5;
+  font-size: 12.5px; line-height: 1.55;
   -webkit-overflow-scrolling: touch;
+  background: #0e0e10; color: #d8d8dc;
 }
+/* 终端 16 色：脚本输出的颜色就靠这些 */
+.fx-term-out .t-b   { color: #ff5f56; }
+.fx-term-out .t-g   { color: #3fd67a; }
+.fx-term-out .t-y   { color: #f5c542; }
+.fx-term-out .t-bl  { color: #4d9cf5; }
+.fx-term-out .t-m   { color: #c07bf0; }
+.fx-term-out .t-c   { color: #2fd0d0; }
+.fx-term-out .t-w   { color: #f2f2f5; }
+.fx-term-out .t-dim { color: #8a8a8e; }
+.fx-term-out .t-bold { font-weight: 700; }
 .fx-term-out .a-b{color:#ff6b6b}.fx-term-out .a-g{color:#4ade80}
 .fx-term-out .a-y{color:#fbbf24}.fx-term-out .a-bl{color:#60a5fa}
 .fx-term-out .a-m{color:#c084fc}.fx-term-out .a-c{color:#22d3ee}
@@ -1022,28 +1056,30 @@ body.modal-open { overflow: hidden; }
 
 /* ---------- MT 形态的顶栏（在文件管理页面内） ---------- */
 .fx-titlebar {
-  display: flex; align-items: center; gap: 4px;
-  padding: 8px 10px;
-  background: var(--fx-surface);
-  border-bottom: 0.5px solid var(--fx-line);
+  display: flex; align-items: center; gap: 2px;
+  padding: 6px 6px;
+  background: var(--fx-fm-bg);
+  border-bottom: 1px solid var(--fx-fm-line);
   flex: 0 0 auto;
 }
 .fx-tb-btn {
-  flex: 0 0 auto; width: 38px; height: 38px;
+  flex: 0 0 auto; width: 44px; height: 44px;
   display: inline-flex; align-items: center; justify-content: center;
-  border: 0; border-radius: 10px; background: transparent;
-  color: var(--fx-text); cursor: pointer;
+  border: 0; border-radius: 50%; background: transparent;
+  color: var(--fx-fm-text); cursor: pointer;
 }
 .fx-tb-btn:active { background: var(--bg-tertiary); }
-.fx-tb-main { flex: 1 1 auto; min-width: 0; }
+.fx-tb-main { flex: 1 1 auto; min-width: 0; padding: 0 4px; cursor: pointer; }
 .fx-tb-path {
-  font-size: 16px; font-weight: 600; color: var(--fx-text);
+  font-size: 17px; font-weight: 500; color: var(--fx-fm-text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .fx-tb-sub {
-  font-size: 11px; color: var(--fx-text3); margin-top: 1px;
+  font-size: 12px; color: var(--fx-fm-dim); margin-top: 1px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* 顶栏外层容器：本身不画东西，视觉全交给里面的 .fx-titlebar */
+#fxAddr { flex: 0 0 auto; }
 /* 文件管理页隐藏全局顶栏，用页面内这条（MT 就是这个布局） */
 body.fm-files .topbar { display: none; }
 #page-files { padding-top: 0 !important; }
@@ -5834,7 +5870,7 @@ function addressHTML(o) {
   return `<div class="fx-titlebar">`
     + `<button class="fx-tb-btn" onclick="fxDrawerSheet()" title="菜单">`
     + icon('menu', 22) + `</button>`
-    + `<div class="fx-tb-main">`
+    + `<div class="fx-tb-main" onclick="fxPathSheet()">`
     + `<div class="fx-tb-path" id="fxTbPath">${esc(o.path || '/')}</div>`
     + (sub.length ? `<div class="fx-tb-sub" id="fxTbSub">${esc(sub.join('   '))}</div>` : '')
     + `</div>`
@@ -5852,10 +5888,11 @@ function actionBarHTML(o) {
   const n = o.count || 0;
   if (!n) {
     return `<div class="fx-bar">`
-      + `<button class="fx-bar-btn" onclick="fxNewSheet()">${icon('add', 20)}<span>新建</span></button>`
-      + `<button class="fx-bar-btn" onclick="fxSortSheet()">${icon('sort', 20)}<span>排序</span></button>`
-      + `<button class="fx-bar-btn" onclick="fxSearchOpen()">${icon('search', 20)}<span>搜索</span></button>`
-      + `<button class="fx-bar-btn" onclick="fxRootsSheet()">${icon('folder', 20)}<span>跳转</span></button>`
+      + `<button class="fx-bar-btn" onclick="fxNav('back')" title="后退">${icon('back', 26)}</button>`
+      + `<button class="fx-bar-btn" onclick="fxNav('forward')" title="前进">${icon('forward', 26)}</button>`
+      + `<button class="fx-bar-btn" onclick="fxNewSheet()" title="新建">${icon('add', 26)}</button>`
+      + `<button class="fx-bar-btn" onclick="fxSwapPanes()" title="交换窗口">${icon('swap', 26)}</button>`
+      + `<button class="fx-bar-btn" onclick="fxNav('up')" title="上一级">${icon('up', 26)}</button>`
       + `</div>`;
   }
   return `<div class="fx-bar sel">`
@@ -5880,16 +5917,18 @@ function sheetHTML(o) {
     if (it.type === 'radio') {
       return `<button class="fx-sheet-item${it.on ? ' on' : ''}" `
         + `onclick="${it.onclick}">`
-        + `<span class="fx-sheet-ico">${it.icon ? icon(it.icon, 20) : ''}</span>`
+        + `<span class="fx-sheet-ico">${it.icon ? icon(it.icon, 24) : ''}</span>`
         + `<span class="fx-sheet-txt">${esc(it.label)}</span>`
-        + `<span class="fx-sheet-mark">${it.on ? icon('check', 18) : ''}</span>`
+        + `<span class="fx-sheet-mark">${it.on ? icon('check', 20) : ''}</span>`
         + `</button>`;
     }
-    return `<button class="fx-sheet-item${it.danger ? ' danger' : ''}${it.disabled ? ' off' : ''}" `
+    return `<button class="fx-sheet-item${it.danger ? ' danger' : ''}`
+      + `${it.disabled ? ' off' : ''}${it.hasSub ? ' has-sub' : ''}" `
       + `${it.disabled ? 'disabled' : `onclick="${it.onclick}"`}>`
-      + `<span class="fx-sheet-ico">${it.icon ? icon(it.icon, 20) : ''}</span>`
+      + `<span class="fx-sheet-ico">${it.icon ? icon(it.icon, 24) : ''}</span>`
       + `<span class="fx-sheet-txt">${esc(it.label)}</span>`
       + (it.sub ? `<span class="fx-sheet-sub">${esc(it.sub)}</span>` : '')
+      + `<span class="fx-sheet-mark"></span>`
       + `</button>`;
   }).join('');
 
@@ -6130,6 +6169,7 @@ const FX = {
   anchor: null,                   // 长按起始行
   seq: [0, 0],                    // 每次加载自增，用来丢弃过期响应
   showHidden: false,              // MT 的「显示隐藏文件」
+  filter: '',                     // MT 的「过滤」：只看某一类文件
   home: '/sdcard',                // 「设为首页」保存的路径
 };
 
@@ -6229,6 +6269,10 @@ async function fxLoad(i, opts) {
     let list = entries || [];
     // 「显示隐藏文件」关着时把 . 开头的过滤掉；. .. 这种后端不会返回
     if (!FX.showHidden) list = list.filter(e => !String(e.name || '').startsWith('.'));
+    if (FX.filter) {
+      // 文件夹永远保留（不然进不去），只过滤文件
+      list = list.filter(e => e.is_dir || kindOf(e) === FX.filter);
+    }
     // 后端已经排过一次，这里按前端选定的排序再排一次，保证切换排序立即生效
     p.entries = sortEntries(list, FX.sort);
     p.loading = false;
@@ -6737,6 +6781,42 @@ function fxMoreOnSel() {
 function fxRenameSelected() {
   if (FX.sel.size !== 1) { fxToast('重命名只能选一项'); return; }
   fxRename(fxSelPaths()[0]);
+}
+
+
+/** 点顶栏路径：列出各级父目录，点一下就跳过去；也能手输路径。 */
+function fxPathSheet() {
+  const p = FX.panes[FX.active];
+  if (!p) return;
+  const cur = p.arc ? p.arc.path : p.path;
+  const segs = [];
+  const clean = String(cur || '/').replace(/\/+$/, '') || '/';
+  if (clean === '/') segs.push({ name: '/', path: '/' });
+  else {
+    segs.push({ name: '/', path: '/' });
+    let acc = '';
+    clean.split('/').filter(Boolean).forEach(s => { acc += '/' + s; segs.push({ name: s, path: acc }); });
+  }
+
+  const items = segs.slice().reverse().map((c, i) => ({
+    icon: i === 0 ? 'folder' : 'up',
+    label: c.name || '/',
+    sub: c.name === '/' ? '/' : (i === 0 ? '当前目录' : c.path.replace(c.name, '')),
+    onclick: `fxSheetClose();fxGoTo(${jsq(c.path)})`,
+  }));
+
+  items.push({ icon: 'search', label: '手动输入路径…', onclick: 'fxSheetClose();fxPathPrompt()' });
+  items.push({ icon: 'folder', label: '根目录…', onclick: 'fxSheetClose();fxRootsSheetMT()' });
+
+  fxSheet(sheetHTML({ title: '跳转到', items }));
+}
+
+async function fxPathPrompt() {
+  const p = FX.panes[FX.active];
+  const cur = p ? (p.arc ? p.arc.path : p.path) : '/';
+  const v = await fxPrompt('跳转到路径', '路径', cur, '/sdcard');
+  if (!v) return;
+  fxGoTo(v.trim());
 }
 
 /** 用默认方式打开当前选中的那一个。 */
@@ -7307,23 +7387,56 @@ let fxBooted = false;
 
 /** 左侧抽屉：对标 MT 左上角那个「三」。 */
 function fxDrawerSheet() {
+  // 顺序照 MT：刷新/搜索/全选/过滤/排序方式/打开终端/隐藏文件/添加书签/设为首页/
+  // 交换窗口/设置/退出
   const items = [
-    { icon: 'refresh', label: '刷新', onclick: 'fxSheetClose();fxLoad(FX.active)' },
-    { icon: 'search',  label: '搜索', onclick: 'fxSheetClose();fxSearchOpen()' },
-    { icon: 'check',   label: '全选', onclick: 'fxSheetClose();fxToggleSelectAll()' },
+    { icon: 'refresh',  label: '刷新',     onclick: 'fxSheetClose();fxLoad(FX.active)' },
+    { icon: 'search',   label: '搜索',     onclick: 'fxSheetClose();fxSearchOpen()' },
+    { icon: 'check',    label: '全选',     onclick: 'fxSheetClose();fxToggleSelectAll()' },
+    { icon: 'filter',   label: '过滤',     onclick: 'fxSheetClose();fxFilterSheet()' },
+    { icon: 'sort',     label: '排序方式', onclick: 'fxSheetClose();fxSortSheet()' },
     { icon: 'terminal', label: '打开终端', onclick: 'fxSheetClose();fxTermOpen()' },
-    { icon: 'sort',    label: '排序方式', onclick: 'fxSheetClose();fxSortSheet()' },
-    { icon: 'view',    label: '视图切换', onclick: 'fxSheetClose();fxToggleView()' },
-    { icon: 'swap',    label: '交换窗口', onclick: 'fxSheetClose();fxSwapPanes()' },
-    { icon: 'home',    label: '设为首页', onclick: 'fxSheetClose();fxSetHome()' },
-    { icon: 'bookmark', label: '添加书签', onclick: 'fxSheetClose();fxAddBookmark()' },
-    { icon: 'eye',     label: '显示隐藏文件', sub: FX.showHidden ? '开' : '关',
+    { icon: 'eye',      label: '隐藏文件',
+      sub: FX.showHidden ? '显示中' : '已隐藏', hasSub: true,
       onclick: 'fxSheetClose();fxToggleHidden()' },
-    { icon: 'folder',  label: '根目录', onclick: 'fxSheetClose();fxRootsSheetMT()' },
-    { icon: 'trash',   label: '回收站', onclick: 'fxSheetClose();fxTrashSheet()' },
-    { icon: 'settings', label: '设置', onclick: 'fxSheetClose();switchPage(\'settings\')' },
+    { icon: 'bookmark', label: '添加书签', onclick: 'fxSheetClose();fxAddBookmark()' },
+    { icon: 'home',     label: '设为首页', onclick: 'fxSheetClose();fxSetHome()' },
+    { icon: 'swap',     label: '交换窗口', onclick: 'fxSheetClose();fxSwapPanes()' },
+    { icon: 'settings', label: '设置',     onclick: 'fxSheetClose();switchPage(\'settings\')' },
+    { icon: 'exit',     label: '退出',     danger: true,
+      onclick: 'fxSheetClose();fxExitFileManager()' },
   ];
   fxSheet(sheetHTML({ title: '文件管理', items }));
+}
+
+/** 退出文件管理器（回设置页）。 */
+function fxExitFileManager() {
+  if (typeof switchPage === 'function') switchPage('settings');
+}
+
+/** 过滤：按文件名后缀只看某一类。 */
+function fxFilterSheet() {
+  const KINDS = [
+    { id: '',        label: '不过滤' },
+    { id: 'image',   label: '只看图片' },
+    { id: 'video',   label: '只看视频' },
+    { id: 'audio',   label: '只看音频' },
+    { id: 'apk',     label: '只看 APK' },
+    { id: 'archive', label: '只看压缩包' },
+    { id: 'text',    label: '只看文本' },
+  ];
+  const items = KINDS.map(k => ({
+    type: 'radio', icon: 'filter', label: k.label,
+    on: (FX.filter || '') === k.id,
+    onclick: `fxSheetClose();fxSetFilter('${k.id}')`,
+  }));
+  fxSheet(sheetHTML({ title: '过滤', items }));
+}
+
+function fxSetFilter(id) {
+  FX.filter = id || '';
+  FX.panes.forEach((p, i) => fxLoad(i));
+  fxToast(id ? '只看 ' + id : '显示全部');
 }
 
 /** 右侧三点：检验批量操作与剪贴板。 */
@@ -7529,21 +7642,71 @@ async function fxTermOpen(cwd) {
   }
 }
 
+// 终端彩色：MT 的终端是按 SGR 上色的，这里照 16 色做。
+// 之前我把这段删了换成纯文本，脚本输出（驱动加载器那种）就全白了，还因为
+// 把 \r 直接当换行，进度条那种「回行首覆盖」的写法会刷出一屏重复内容。
+const FX_SGR = { classes: [] };
+const FX_COLOURS = ['t-b', 't-g', 't-y', 't-bl', 't-m', 't-c', 't-w', 't-dim'];
+
+function fxSgrApply(param) {
+  const set = new Set(FX_SGR.classes);
+  for (const code of String(param).split(';').map(n => parseInt(n, 10) || 0)) {
+    if (code === 0) { set.clear(); continue; }
+    if (code === 1) { set.add('t-bold'); continue; }
+    if (code === 2) { set.add('t-dim'); continue; }
+    if (code === 22) { set.delete('t-bold'); set.delete('t-dim'); continue; }
+    if (code === 39) { FX_COLOURS.forEach(c => set.delete(c)); continue; }
+    const fg = {
+      30: 't-dim', 31: 't-b', 32: 't-g', 33: 't-y', 34: 't-bl', 35: 't-m', 36: 't-c', 37: 't-w',
+      90: 't-dim', 91: 't-b', 92: 't-g', 93: 't-y', 94: 't-bl', 95: 't-m', 96: 't-c', 97: 't-w',
+    }[code];
+    if (fg) {
+      FX_COLOURS.forEach(c => set.delete(c));
+      set.add(fg);
+    }
+  }
+  FX_SGR.classes = Array.from(set);
+}
+
 function fxTermPrint(text) {
   const out = document.getElementById('fxTermOut');
   if (!out || !text) return;
-  // 去掉 ANSI 控制序列（颜色已经不需要，SGR 另做处理）
-  const clean = String(text)
-    .replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '')
-    .replace(/\x1b\[[0-9;]*[A-LN-Za-ln-z]/g, '')
-    .replace(/\x1b[()][A-Za-z0-9]/g, '')
-    .replace(/\x1b[=>NODM]/g, '')
-    // 网页端是把整行写进 pty 的，shell 会回显 + 用 \r 回行首再覆盖；
-    // 这里把 \r\n 归一成换行，单独的 \r 也当换行，避免内容互相吃掉。
-    .replace(/\r\n/g, '\n')
-    .replace(/\r/g, '\n');
+  let raw = String(text);
+
+  // OSC（设标题、超链接之类）整段丢掉
+  raw = raw.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '');
+  // 剩下的 CSI：以 m 结尾的是颜色，保留下来后面自己解析；其它（光标移动、清屏等）丢掉
+  const parts = raw.split(/(\x1b\[[0-9;]*m)/);
+  let html = '';
+  for (const part of parts) {
+    if (!part) continue;
+    if (part.startsWith('\x1b[')) { fxSgrApply(part.slice(2, -1)); continue; }
+
+    let body = part
+      .replace(/\x1b\[[0-9;?]*[A-LN-Za-ln-z@]/g, '')   // 其它 CSI
+      .replace(/\x1b[()][A-Za-z0-9]/g, '')
+      .replace(/\x1b[=>NODM]/g, '')
+      .replace(/\x07/g, '');                            // 响铃
+
+    // 关键：\r 表示「回到行首重写这一行」，不是换行。
+    // 直接把 \r 换成 \n 会让进度条刷出一屏重复行。这里按行处理：
+    // 每一段 \r 分隔的内容，只保留最后一段（等价于覆盖写）。
+    body = body.split('\n').map(line => {
+      if (line.indexOf('\r') < 0) return line;
+      const segs = line.split('\r').filter(s => s.length);
+      return segs.length ? segs[segs.length - 1] : '';
+    }).join('\n');
+
+    if (!body) continue;
+    const cls = FX_SGR.classes.join(' ');
+    const safe = body.replace(/[&<>"']/g,
+      c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    html += cls ? `<span class="${cls}">${safe}</span>` : safe;
+  }
+
+  if (!html) return;
   const atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 48;
-  out.appendChild(document.createTextNode(clean));
+  out.insertAdjacentHTML('beforeend', html);
   if (atBottom) out.scrollTop = out.scrollHeight;
 }
 
