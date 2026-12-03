@@ -237,6 +237,7 @@ pub fn extraction_targets(
     dest: &Path,
     package: &str,
     label: &str,
+    version_name: &str,
     version_code: i64,
     apks: &[ApkFile],
 ) -> Result<ExtractionTarget> {
@@ -245,23 +246,51 @@ pub fn extraction_targets(
     }
     let base = sanitize_name(label)
         .unwrap_or_else(|| sanitize_name(package).unwrap_or_else(|| "app".into()));
-    let named = if version_code > 0 {
-        format!("{base}_{version_code}")
+    // 版本号优先用 versionName（MT 显示的、用户认得的就是它），退而用 versionCode
+    let version = if !version_name.is_empty() {
+        sanitize_name(version_name).unwrap_or_default()
+    } else if version_code > 0 {
+        version_code.to_string()
     } else {
+        String::new()
+    };
+    let named = if version.is_empty() {
         base
+    } else {
+        format!("{base}_{version}")
     };
 
     if apks.len() == 1 {
-        let file = apks[0].name.clone();
+        // 单个 APK：{应用名}_{版本}.apk，不是原样复制 base.apk
+        let to = unique_path(dest, &format!("{named}.apk"));
         return Ok(ExtractionTarget::Apk {
             from: PathBuf::from(&apks[0].path),
-            to: dest.join(file),
+            to,
         });
     }
     Ok(ExtractionTarget::Apks {
-        to: dest.join(format!("{named}.apks")),
+        to: unique_path(dest, &format!("{named}.apks")),
         parts: apks.iter().map(|apk| PathBuf::from(&apk.path)).collect(),
     })
+}
+
+/// 同名不覆盖：exists 就追加 " (2)"、" (3)"…
+pub fn unique_path(dir: &Path, file_name: &str) -> PathBuf {
+    let candidate = dir.join(file_name);
+    if !candidate.exists() {
+        return candidate;
+    }
+    let (stem, ext) = match file_name.rsplit_once('.') {
+        Some((a, b)) if !a.is_empty() && !b.is_empty() => (a.to_string(), format!(".{b}")),
+        _ => (file_name.to_string(), String::new()),
+    };
+    for n in 2..1000 {
+        let next = dir.join(format!("{stem} ({n}){ext}"));
+        if !next.exists() {
+            return next;
+        }
+    }
+    candidate
 }
 
 fn write_apks(to: &Path, parts: &[PathBuf]) -> Result<()> {
@@ -322,6 +351,9 @@ pub struct AppDetail {
     pub total_size: u64,
     pub data_dir_1: String,
     pub data_dir_2: String,
+    pub hardened: String,
+    pub min_sdk_text: String,
+    pub target_sdk_text: String,
 }
 
 #[cfg(target_os = "android")]
@@ -353,6 +385,9 @@ pub fn package_detail(package: &str) -> Result<AppDetail> {
         },
     );
     let (data_dir_1, data_dir_2) = data_dirs(package);
+    let hardened = base
+        .as_deref()
+        .map_or_else(|| "未检测到加固".to_string(), detect_hardened);
 
     Ok(AppDetail {
         package: if parsed.package.is_empty() {
@@ -374,7 +409,104 @@ pub fn package_detail(package: &str) -> Result<AppDetail> {
         apk_files: paths,
         data_dir_1,
         data_dir_2,
+        hardened,
+        min_sdk_text: android_version(parsed.min_sdk),
+        target_sdk_text: android_version(parsed.target_sdk),
     })
+}
+
+/** 加固检测：扫 APK 里的 so / dex 特征。
+ *
+ *  只做特征匹配，不做脱壳判定 —— 命中就报名字，不命中就是"未检测到加固"，
+ *  和 MT 的显示口径一致（MT 本身也是特征库匹配）。 */
+pub fn detect_hardened(apk: &Path) -> String {
+    // (特征串, 名称)
+    const MARKS: &[(&str, &str)] = &[
+        ("libjiagu", "360加固"),
+        ("libjgdtc", "360加固"),
+        ("libshell", "腾讯乐固"),
+        ("libshella", "腾讯乐固"),
+        ("libmobisec", "阿里聚安全"),
+        ("libnesec", "网易易盾"),
+        ("libDexHelper", "梆梆加固"),
+        ("libsecexe", "梆梆加固"),
+        ("libsecmain", "梆梆加固"),
+        ("libSecShell", "梆梆加固"),
+        ("libexec.so", "梆梆加固"),
+        ("libbaiduprotect", "百度加固"),
+        ("libnqshield", "网秦"),
+        ("libkwscmm", "几维安全"),
+        ("libcmvmp", "爱加密"),
+        ("ijiami", "爱加密"),
+        ("libapktoolplus", "APKProtect"),
+        ("libchaosvmp", "娜迦"),
+    ];
+    let Ok(file) = fs::File::open(apk) else {
+        return "未检测到加固".to_string();
+    };
+    let Ok(mut zip) = zip::ZipArchive::new(file) else {
+        return "无法读取".to_string();
+    };
+    for i in 0..zip.len() {
+        let Ok(entry) = zip.by_index(i) else { continue };
+        let name = entry.name().to_string();
+        if !name.starts_with("lib/") && !name.starts_with("assets/") {
+            continue;
+        }
+        for (mark, label) in MARKS {
+            if name.contains(mark) {
+                return (*label).to_string();
+            }
+        }
+    }
+    "未检测到加固".to_string()
+}
+
+fn android_version(sdk: i64) -> String {
+    let name = match sdk {
+        i64::MIN..=0 => None,
+        1 => Some("1.0"),
+        2 => Some("1.1"),
+        3 => Some("1.5"),
+        4 => Some("1.6"),
+        5 => Some("2.0"),
+        6 => Some("2.0.1"),
+        7 => Some("2.1"),
+        8 => Some("2.2"),
+        9 => Some("2.3"),
+        10 => Some("2.3.3"),
+        11 => Some("3.0"),
+        12 => Some("3.1"),
+        13 => Some("3.2"),
+        14 => Some("4.0"),
+        15 => Some("4.0.3"),
+        16 => Some("4.1"),
+        17 => Some("4.2"),
+        18 => Some("4.3"),
+        19 => Some("4.4"),
+        20 => Some("4.4W"),
+        21 => Some("5.0"),
+        22 => Some("5.1"),
+        23 => Some("6.0"),
+        24 => Some("7.0"),
+        25 => Some("7.1"),
+        26 => Some("8.0"),
+        27 => Some("8.1"),
+        28 => Some("9"),
+        29 => Some("10"),
+        30 => Some("11"),
+        31 => Some("12"),
+        32 => Some("12L"),
+        33 => Some("13"),
+        34 => Some("14"),
+        35 => Some("15"),
+        36 => Some("16"),
+        _ => None,
+    };
+    match name {
+        Some(v) => format!("Android {v} (API {sdk})"),
+        None => format!("API {sdk}"),
+    }
 }
 
 #[cfg(not(target_os = "android"))]
@@ -391,10 +523,16 @@ pub fn extract_package(package: &str, dest: &str, label: &str) -> Result<Vec<Str
     }
 
     let paths = parse_pm_paths(&shell_output(&["pm", "path", package]));
-    let version_code =
-        parse_dumpsys_package(&shell_output(&["dumpsys", "package", package])).version_code;
+    let parsed = parse_dumpsys_package(&shell_output(&["dumpsys", "package", package]));
     let mut written = Vec::new();
-    match extraction_targets(dest, package, label, version_code, &paths)? {
+    match extraction_targets(
+        dest,
+        package,
+        label,
+        &parsed.version_name,
+        parsed.version_code,
+        &paths,
+    )? {
         ExtractionTarget::Apk { from, to } => {
             fs::copy(&from, &to)
                 .with_context(|| format!("复制 {} 到 {} 失败", from.display(), to.display()))?;
@@ -406,6 +544,56 @@ pub fn extract_package(package: &str, dest: &str, label: &str) -> Result<Vec<Str
         }
     }
     Ok(written)
+}
+
+/// 启动应用：用 monkey 发一个 LAUNCHER intent，比 am start 更能兜住
+/// 那些没有显式 launch activity 的包（MT 也是这么做的）。
+#[cfg(target_os = "android")]
+pub fn launch_package(package: &str) -> Result<()> {
+    let out = std::process::Command::new("monkey")
+        .args(["-p", package, "-c", "android.intent.category.LAUNCHER", "1"])
+        .output()
+        .with_context(|| format!("启动 {package} 失败"))?;
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    if text.contains("No activities found") {
+        anyhow::bail!("{package} 没有可启动的界面");
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn launch_package(_package: &str) -> Result<()> {
+    anyhow::bail!("当前平台不支持启动应用")
+}
+
+/// 卸载：走 pm uninstall。返回 pm 的输出（成功是 "Success"）。
+#[cfg(target_os = "android")]
+pub fn uninstall_package(package: &str) -> Result<String> {
+    let out = std::process::Command::new("pm")
+        .args(["uninstall", package])
+        .output()
+        .with_context(|| format!("卸载 {package} 失败"))?;
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    )
+    .trim()
+    .to_string();
+    if !text.contains("Success") {
+        let msg = if text.is_empty() { "卸载失败" } else { text.as_str() };
+        anyhow::bail!("{msg}");
+    }
+    Ok(text)
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn uninstall_package(_package: &str) -> Result<String> {
+    anyhow::bail!("当前平台不支持卸载应用")
 }
 
 #[cfg(not(target_os = "android"))]
@@ -477,6 +665,9 @@ Packages:
             total_size: 1,
             data_dir_1: "/data/user/0/com.x".into(),
             data_dir_2: "/storage/emulated/0/Android/data/com.x".into(),
+            hardened: "未检测到加固".into(),
+            min_sdk_text: "Android 6.0 (API 23)".into(),
+            target_sdk_text: "Android 14 (API 34)".into(),
         })
         .expect("serialize");
 
@@ -496,6 +687,9 @@ Packages:
             "totalSize",
             "dataDir1",
             "dataDir2",
+            "hardened",
+            "minSdkText",
+            "targetSdkText",
         ] {
             assert!(
                 json.get(key).is_some(),
@@ -527,12 +721,12 @@ Packages:
             size: 1,
             is_base: true,
         }];
-        let target = extraction_targets(dest, "com.x", "QQ", 15900, &one).expect("single");
+        let target = extraction_targets(dest, "com.x", "QQ", "", 15900, &one).expect("single");
         assert_eq!(
             target,
             ExtractionTarget::Apk {
                 from: PathBuf::from("/data/app/x/base.apk"),
-                to: dest.join("base.apk"),
+                to: dest.join("QQ_15900.apk"),
             }
         );
 
@@ -550,7 +744,7 @@ Packages:
                 is_base: false,
             },
         ];
-        let target = extraction_targets(dest, "com.x", "QQ", 15900, &many).expect("split");
+        let target = extraction_targets(dest, "com.x", "QQ", "", 15900, &many).expect("split");
         assert_eq!(
             target,
             ExtractionTarget::Apks {
@@ -568,7 +762,7 @@ Packages:
             size: 1,
             is_base: true,
         }];
-        let target = extraction_targets(dest, "com.x", "../../etc/passwd", 0, &evil).expect("evil");
+        let target = extraction_targets(dest, "com.x", "../../etc/passwd", "", 0, &evil).expect("evil");
         let to = match target {
             ExtractionTarget::Apk { to, .. } | ExtractionTarget::Apks { to, .. } => to,
         };

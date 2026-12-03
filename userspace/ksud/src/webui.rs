@@ -1695,6 +1695,7 @@ struct AppRow {
     uid: i32,
     is_system: bool,
     label: String,
+    version_name: String,
     version_code: i64,
     apk_path: String,
     size: u64,
@@ -1779,6 +1780,7 @@ fn collect_apps() -> Vec<AppRow> {
                 .unwrap_or_else(|| package.rsplit('.').next().unwrap_or(&package).to_string());
             AppRow {
                 is_system: system.contains(&package),
+                version_name: apk_version_name(&apk_path),
                 version_code,
                 size: std::fs::metadata(&apk_path).map_or(0, |md| md.len()),
                 apk_path,
@@ -1804,6 +1806,78 @@ fn collect_apps() -> Vec<AppRow> {
         .collect();
     keyed.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
     keyed.into_iter().map(|(_, _, row)| row).collect()
+}
+
+/// 从 APK 的 manifest 里读 versionName。
+///
+/// `pm list` 只给 versionCode，MT 列表显示的是 versionName（用户认得的那个，
+/// 比如 QQ浏览器的 20.8.5.5046），所以这里直接读 manifest，不额外跑 dumpsys
+/// （上百个应用逐个 dumpsys 要好几秒）。
+#[cfg(target_os = "android")]
+fn apk_version_name(apk: &str) -> String {
+    let Ok(file) = std::fs::File::open(apk) else {
+        return String::new();
+    };
+    crate::apkparser::extract_manifest_facts(file)
+        .and_then(|facts| facts.version_name)
+        .unwrap_or_default()
+}
+
+#[cfg(not(target_os = "android"))]
+fn apk_version_name(_apk: &str) -> String {
+    String::new()
+}
+
+/// 「已安装应用」列表：按用户应用 / 系统应用分栏，按名称（拼音）排序。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct InstalledApp {
+    package: String,
+    label: String,
+    version_name: String,
+    version_code: i64,
+    size: u64,
+    size_text: String,
+    apk_path: String,
+    is_system: bool,
+    uid: i32,
+}
+
+fn installed_apps(system: bool) -> Result<Vec<InstalledApp>> {
+    #[allow(unused_mut)]
+    let mut out: Vec<InstalledApp> = Vec::new();
+
+    #[cfg(target_os = "android")]
+    {
+        for row in apps_cached().iter() {
+            if row.is_system != system {
+                continue;
+            }
+            out.push(InstalledApp {
+                package: row.package.clone(),
+                label: row.label.clone(),
+                version_name: row.version_name.clone(),
+                version_code: row.version_code,
+                size: row.size,
+                size_text: humansize::format_size(row.size, humansize::BINARY),
+                apk_path: row.apk_path.clone(),
+                is_system: row.is_system,
+                uid: row.uid,
+            });
+        }
+        // 按应用名拼音排序，跟文件列表一致的口径
+        out.sort_by(|a, b| {
+            let pa: String = a.label.as_str().to_pinyin().map(|p| p.map(|x| x.plain()).unwrap_or("")).collect();
+            let pb: String = b.label.as_str().to_pinyin().map(|p| p.map(|x| x.plain()).unwrap_or("")).collect();
+            pa.to_lowercase().cmp(&pb.to_lowercase()).then_with(|| a.package.cmp(&b.package))
+        });
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = system;
+    }
+
+    Ok(out)
 }
 
 #[cfg(target_os = "android")]
@@ -1898,6 +1972,12 @@ pub fn apps_snapshot() -> Vec<(u32, String)> {
 }
 
 #[cfg(target_os = "android")]
+/// 卸载后让下一次列表重建（否则会拿到旧缓存）
+fn apps_cache_clear() {
+    let mut guard = APPS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    *guard = None;
+}
+
 fn apps_cached() -> std::sync::Arc<Vec<AppRow>> {
     let mut guard = APPS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((built_at, rows)) = guard.as_ref()
@@ -2736,6 +2816,25 @@ fn handle_request(stream: &mut TcpStream, req: &HttpRequest, peer: Option<u32>) 
             crate::webui_keymint::restart(&body.what)
         }),
 
+        ("GET", "/api/root/status") => {
+            // 给前端判断"提取安装包"该不该置灰用
+            let rooted = crate::webui_files::require_root().is_ok();
+            json_response(
+                stream,
+                &ApiResponse::ok(serde_json::json!({ "rooted": rooted })),
+            )
+        }
+
+        ("GET", "/api/apps/installed") => {
+            let want_system = query_param(req, "system")
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false);
+            match installed_apps(want_system) {
+                Ok(apps) => json_response(stream, &ApiResponse::ok(apps)),
+                Err(e) => error_response(stream, 500, &format!("{e:#}")),
+            }
+        }
+
         ("GET", "/api/apps/all") => match get_all_apps_list() {
             Ok(apps) => json_response(stream, &ApiResponse::ok(apps)),
             Err(e) => error_response(stream, 500, &e.to_string()),
@@ -2748,6 +2847,31 @@ fn handle_request(stream: &mut TcpStream, req: &HttpRequest, peer: Option<u32>) 
             },
             Err(e) => error_response(stream, 400, &format!("{e:#}")),
         },
+
+        ("POST", "/api/apps/launch") => {
+            let package = json_body::<AppsPackage>(req).map(|b| b.package);
+            match package {
+                Ok(package) => match crate::webui_apps::launch_package(&package) {
+                    Ok(()) => json_response(stream, &ApiResponse::ok("ok")),
+                    Err(e) => error_response(stream, 500, &format!("{e:#}")),
+                },
+                Err(e) => error_response(stream, 400, &format!("{e:#}")),
+            }
+        }
+
+        ("POST", "/api/apps/uninstall") => {
+            let package = json_body::<AppsPackage>(req).map(|b| b.package);
+            match package {
+                Ok(package) => match crate::webui_apps::uninstall_package(&package) {
+                    Ok(out) => {
+                        apps_cache_clear();
+                        json_response(stream, &ApiResponse::ok(out))
+                    }
+                    Err(e) => error_response(stream, 500, &format!("{e:#}")),
+                },
+                Err(e) => error_response(stream, 400, &format!("{e:#}")),
+            }
+        }
 
         ("POST", "/api/apps/extract") => rooted(stream, req, |body: AppsExtract| {
             crate::webui_apps::extract_package(&body.package, &body.dest, &body.label)
@@ -3847,6 +3971,11 @@ struct KeymintKeyboxContent {
 #[derive(serde::Deserialize)]
 struct KeymintRestart {
     what: String,
+}
+
+#[derive(serde::Deserialize)]
+struct AppsPackage {
+    package: String,
 }
 
 #[derive(serde::Deserialize)]

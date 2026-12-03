@@ -764,17 +764,18 @@ body.modal-open { overflow: hidden; }
 /* 底部条：MT 是五个无文字的图标平铺（返回/前进、加号、交换、上级） */
 .fx-bar {
   flex: 0 0 auto;
-  display: flex; align-items: center; justify-content: space-around;
+  display: flex; align-items: center;
+  /* MT 的五个按钮是均匀铺开的，不是挤在中间 */
+  justify-content: space-between;
   background: var(--fx-fm-bg);
   border-top: 1px solid var(--fx-fm-line);
-  /* 底栏别太高：MT 是贴着导航条的一条窄条 */
-  padding: 2px 0 calc(2px + var(--safe-bottom));
+  padding: 2px 8px calc(2px + var(--safe-bottom));
   gap: 0;
 }
 .fx-bar-btn {
-  flex: 1 1 0; min-width: 0;
+  flex: 0 0 auto;
   display: flex; align-items: center; justify-content: center;
-  padding: 5px 2px;
+  padding: 8px 10px;
   border: 0; border-radius: 10px;
   background: transparent; color: var(--fx-fm-text);
   font-family: inherit; cursor: pointer;
@@ -887,24 +888,25 @@ body.modal-open { overflow: hidden; }
   animation: fxFade 0.14s ease-out;
 }
 .fx-dlg {
-  width: 100%; max-width: min(86vw, 400px);
-  /* MT 的对话框是浅灰底（#4a4a4a 左右），不是纯白也不是纯黑 */
-  background: #454547;
-  background: var(--fx-dlg-bg, #454547);
-  border-radius: 16px; padding: 16px;
+  width: 100%; max-width: min(84vw, 360px);
+  /* MT 的对话框是白底黑字，不是深色 */
+  background: #ffffff;
+  color: #1a1a1a;
+  border-radius: 14px;
+  padding: 14px 16px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.34);
-  max-height: 72vh; display: flex; flex-direction: column;
+  max-height: 68vh; display: flex; flex-direction: column;
   animation: fxDlgIn 0.18s ease-out;
 }
 @keyframes fxDlgIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: none; } }
-.fx-dlg-title { font-size: 20px; font-weight: 400; color: #f0f0f2; margin-bottom: 14px; }
+.fx-dlg-title { font-size: 19px; font-weight: 400; color: #1a1a1a; margin-bottom: 12px; }
 .fx-dlg-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.fx-dlg-text { font-size: 14px; line-height: 1.7; color: #d8d8dc; word-break: break-all; }
+.fx-dlg-text { font-size: 14px; line-height: 1.7; color: #333333; word-break: break-all; }
 .fx-dlg-label { display: block; font-size: 12px; color: var(--fx-text3); margin-bottom: 6px; }
 .fx-dlg-input {
-  width: 100%; padding: 9px 10px; font-size: 14px; font-family: inherit;
-  color: var(--fx-text); background: var(--bg-tertiary);
-  border: 1px solid var(--fx-line); border-radius: 9px;
+  width: 100%; padding: 8px 2px; font-size: 15px; font-family: inherit;
+  color: #1a1a1a; background: transparent;
+  border: 0; border-bottom: 1px solid #c8c8cc; border-radius: 0;
 }
 .fx-dlg-input:focus { outline: none; border-color: var(--fx-accent); }
 .fx-dlg-foot {
@@ -913,13 +915,13 @@ body.modal-open { overflow: hidden; }
 }
 /* MT 的对话框按钮是「无底色的蓝色文字」，不是填充按钮 */
 .fx-dlg-btn {
-  min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px;
-  background: transparent; color: #4d9cf5;
-  font-size: 16px; font-family: inherit; cursor: pointer;
+  min-height: 38px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: transparent; color: #0a84ff;
+  font-size: 15px; font-family: inherit; cursor: pointer;
 }
-.fx-dlg-btn:active { background: rgba(255,255,255,0.08); }
-.fx-dlg-btn.primary { color: #4d9cf5; }
-.fx-dlg-btn.danger { color: #ff5f56; }
+.fx-dlg-btn:active { background: rgba(0,0,0,0.06); }
+.fx-dlg-btn.primary { color: #0a84ff; }
+.fx-dlg-btn.danger { color: #ff3b30; }
 
 /* 已选清单 */
 .fx-sel-list { max-height: 52vh; overflow-y: auto; }
@@ -958,16 +960,16 @@ body.modal-open { overflow: hidden; }
 .fx-group:first-child { margin-top: 0; }
 .fx-kv {
   display: flex; align-items: center; gap: 10px;
-  padding: 9px 0; border-bottom: 0.5px solid var(--fx-line);
-  font-size: 13px;
+  padding: 8px 0; border-bottom: 0.5px solid #e2e2e6;
+  font-size: 14px;
 }
 .fx-kv:last-child { border-bottom: 0; }
-.fx-kv-k { flex: 0 0 auto; min-width: 82px; color: var(--fx-text3); font-size: 12px; }
-.fx-kv-v { flex: 1 1 auto; min-width: 0; color: var(--fx-text); word-break: break-all; }
+.fx-kv-k { flex: 0 0 auto; min-width: 78px; color: #6e6e73; font-size: 14px; }
+.fx-kv-v { flex: 1 1 auto; min-width: 0; color: #1a1a1a; font-size: 14px; word-break: break-all; }
 .fx-kv-tap { cursor: pointer; }
 .fx-kv-tap:active { opacity: 0.6; }
-.fx-kv-arrow { flex: 0 0 auto; color: var(--fx-text3); font-size: 16px; line-height: 1; }
-.fx-dim { color: var(--fx-text3); font-size: 11px; }
+.fx-kv-arrow { flex: 0 0 auto; color: #b0b0b5; font-size: 16px; line-height: 1; }
+.fx-dim { color: #8e8e93; font-size: 11px; }
 .fx-mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; }
 .fx-note { font-size: 11px; color: var(--fx-text3); margin-top: 8px; line-height: 1.6; }
 
@@ -1009,6 +1011,122 @@ body.modal-open { overflow: hidden; }
 
 
 /* ===== 终端视图（MT 的「打开终端」） ===== */
+/* ===== 已安装应用（对标 MT 2.26.11） ===== */
+.fx-apps {
+  position: absolute; inset: 0; z-index: 70;
+  display: none; flex-direction: column;
+  background: var(--fx-fm-bg);
+  padding-top: var(--safe-top);
+}
+.fx-apps.show { display: flex; }
+
+.fx-apps-top {
+  flex: 0 0 auto; height: 50px;
+  display: flex; align-items: center; gap: 4px;
+  padding: 0 6px 0 2px;
+  border-bottom: 1px solid var(--fx-fm-line);
+}
+.fx-apps-back, .fx-apps-act {
+  flex: 0 0 auto; width: 42px; height: 42px;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: var(--fx-text);
+  border-radius: 10px; cursor: pointer;
+}
+.fx-apps-back:active, .fx-apps-act:active { background: rgba(128,128,128,0.15); }
+.fx-apps-title {
+  flex: 1 1 auto; min-width: 0;
+  font-size: 18px; color: var(--fx-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* 搜索态：标题被输入框顶掉 */
+.fx-apps-search {
+  flex: 1 1 auto; min-width: 0; display: none;
+  align-items: center; gap: 6px;
+}
+.fx-apps.searching .fx-apps-title { display: none; }
+.fx-apps.searching .fx-apps-search { display: flex; }
+.fx-apps-search input {
+  flex: 1 1 auto; min-width: 0; height: 34px;
+  border: 0; outline: 0; background: transparent;
+  color: var(--fx-text); font-size: 15px; font-family: inherit;
+}
+.fx-apps-clear {
+  flex: 0 0 auto; width: 26px; height: 26px; border: 0;
+  border-radius: 50%; background: rgba(128,128,128,0.28);
+  color: var(--fx-text); font-size: 15px; line-height: 1;
+  cursor: pointer; display: none;
+}
+.fx-apps.searching .fx-apps-clear { display: block; }
+
+/* 两个 tab + 指示条 */
+.fx-apps-tabs {
+  flex: 0 0 auto; display: flex;
+  border-bottom: 1px solid var(--fx-fm-line);
+}
+.fx-apps-tab {
+  flex: 1 1 0; position: relative;
+  padding: 11px 0 10px; border: 0; background: transparent;
+  color: var(--fx-text3); font-size: 15px; font-family: inherit;
+  cursor: pointer;
+}
+.fx-apps-tab.on { color: var(--fx-accent, #4d9cf5); }
+.fx-apps-tab.on::after {
+  content: ''; position: absolute; left: 50%; bottom: 0;
+  transform: translateX(-50%);
+  width: 44%; height: 2.5px; border-radius: 2px;
+  background: var(--fx-accent, #4d9cf5);
+}
+
+.fx-apps-list { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+.fx-app-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 9px 12px; cursor: pointer;
+}
+.fx-app-row:active { background: rgba(128,128,128,0.14); }
+.fx-app-ico {
+  flex: 0 0 auto; width: 46px; height: 46px; border-radius: 11px;
+  overflow: hidden; background: rgba(128,128,128,0.14);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--fx-text3);
+}
+.fx-app-ico img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.fx-app-main { flex: 1 1 auto; min-width: 0; }
+.fx-app-name {
+  font-size: 15px; color: var(--fx-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fx-app-sub {
+  margin-top: 2px; font-size: 12px; color: var(--fx-text3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fx-app-pkg {
+  margin-top: 1px; font-size: 11.5px; color: var(--fx-text3);
+  opacity: 0.78; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fx-apps-empty {
+  padding: 48px 24px; text-align: center;
+  color: var(--fx-text3); font-size: 14px;
+}
+.fx-apps-empty button {
+  margin-top: 14px; padding: 8px 18px; border: 0; border-radius: 18px;
+  background: rgba(128,128,128,0.2); color: var(--fx-text);
+  font-size: 14px; font-family: inherit; cursor: pointer;
+}
+
+/* 详情弹窗：图标 + 名称 + 版本 的头部 */
+.fx-app-det-head {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 4px;
+}
+.fx-app-det-ico {
+  flex: 0 0 auto; width: 52px; height: 52px; border-radius: 12px;
+  overflow: hidden; background: rgba(128,128,128,0.14);
+  display: flex; align-items: center; justify-content: center;
+  color: #8e8e93;
+}
+.fx-app-det-ico img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.fx-app-det-name { font-size: 17px; color: #1a1a1a; font-weight: 500; }
+.fx-app-det-ver { font-size: 13px; color: #6e6e73; margin-top: 2px; }
+
 .fx-term {
   position: absolute; inset: 0; z-index: 120;
   display: none; flex-direction: column;
@@ -5069,6 +5187,10 @@ const ICONS = {
   home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   filter: '<polygon points="22 3 2 3 10 12.5 10 19 14 21 14 12.5 22 3"/>',
   bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+  apps: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  play: '<polygon points="6 4 20 12 6 20 6 4"/>',
+  uninstall: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>',
+  extract: '<path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
   exit: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="10.5" x2="15.4" y2="6.5"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/>',
   tool: '<path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.1 2.1 0 0 1-3-3z"/>',
@@ -5504,22 +5626,34 @@ async function fxPrompt(title, label, value, placeholder) {
       + `autocomplete="off" autocapitalize="off" spellcheck="false">`,
     buttons: [
       { label: '取消', value: null },
-      { label: '确定', value: 'ok', primary: true, onClick: () => readPrompt() },
+      // 关键：必须在弹窗被移除【之前】把值读出来。
+      // 之前 onClick 只返回 readPrompt()，而 fxModal 的流程是
+      // 先 fxModalClose（会 remove DOM）再 resolve，等外层 await 回来时
+      // 输入框已经没了，readPrompt() 永远读到空字符串 —— 压缩点确定没反应就是这个。
+      { label: '确定', value: 'ok', primary: true, onClick: () => { lastPromptValue = readPrompt(); return true; } },
     ],
     onOpen: root => {
       const inp = root.querySelector('#fxPromptInput');
       if (inp) inp.addEventListener('keydown', ev => {
-        if (ev.key === 'Enter') { ev.preventDefault(); fxModalClose(readPrompt()); }
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          lastPromptValue = readPrompt();
+          fxModalClose('ok');
+        }
       });
     },
   });
-  return res === 'ok' ? readPrompt() : null;
+  const v = res === 'ok' ? lastPromptValue : null;
+  lastPromptValue = null;
+  return v;
 
   function readPrompt() {
     const el = document.getElementById('fxPromptInput');
     return el ? el.value.trim() : '';
   }
 }
+
+let lastPromptValue = null;
 
 /** 已选清单：全选几十上百项之后能看完、也能逐项剔掉。 */
 function fxSelSheet() {
@@ -6590,7 +6724,31 @@ async function applyPerm(many) {
 // 下面「粘贴并校验」输入框 + 粘贴按钮，底部「大写字母」开关 + 关闭。
 // 之前属性页的「校验」按钮指向一个不存在的函数（重写时弄丢了），点了当然没反应。
 async function fxChecksum(p) {
-  if (!p || p.is_dir) { fxToast('文件夹不做校验'); return; }
+  if (!p) { fxToast('没有要校验的文件'); return; }
+  // 文件夹也要能点：MT 对文件夹显示的是大小和文件数，不是直接拒绝。
+  if (p.is_dir) {
+    // 当前面板的 entries 是「当前目录的子项」，不是这个文件夹的内容。
+    // 要统计它自己的内容，得单独请求一次 list。之前直接数当前面板，
+    // 结果永远显示 0 个文件。
+    let files = 0, dirs = 0, total = 0;
+    try {
+      const inner = await fxApi('/api/fs/list?path=' + encodeURIComponent(p.path)) || [];
+      inner.forEach(e => {
+        if (e.is_dir) dirs++; else { files++; total += (e.size || 0); }
+      });
+    } catch (e) { /* 读不到就按 0 处理，下面会注明 */ }
+    fxModal({
+      title: '校验',
+      body: `<div class="fx-ck-file">${esc(p.name)}</div>`
+        + `<div class="fx-ck-row"><div class="fx-ck-label">类型</div>`
+        + `<div class="fx-ck-line"><input class="fx-ck-val" readonly value="文件夹（不做哈希）"></div></div>`
+        + `<div class="fx-ck-row"><div class="fx-ck-label">当前目录共</div>`
+        + `<div class="fx-ck-line"><input class="fx-ck-val" readonly value="${files} 个文件 / ${dirs} 个文件夹，合计 ${fmtSize(total)}"></div></div>`,
+      buttons: [{ label: '关闭', value: true, primary: true }],
+      onOpen: root => { const d = root.querySelector('.fx-dlg'); if (d) d.classList.add('is-light'); },
+    });
+    return;
+  }
 
   const row = (label, id) =>
     `<div class="fx-ck-row">`
@@ -6721,20 +6879,45 @@ async function readClipboard() {
 
 // MT 风格文件管理器 —— 剩余操作：压缩 / 解压 / 校验 / 属主 / 改时间 / 快速跳转 / 安装
 
+/** 压缩。
+ *
+ *  后端 create_archive() 只认 .zip（内部就是 zip crate），
+ *  前端原来却给了 7z/tar/tar.gz/gzip 等一堆格式，选了必然报
+ *  「压缩包名字要以 .zip 结尾」—— 这就是"压缩不能用"的原因。
+ *  现在只提供 zip，并在对话框里说清楚。 */
 async function fxZipSelected() {
   const paths = fxSelPaths();
-  if (!paths.length) return;
-  const dir = FX.panes[FX.active].path;
+  if (!paths.length) { fxToast('先选中要压缩的文件'); return; }
+  const dir = (FX.panes[FX.active] || {}).path || '/';
   const base = dir === '/' ? 'archive' : (dir.split('/').filter(Boolean).pop() || 'archive');
-  const name = await fxPrompt('压缩', '压缩包名称', base + '.zip', 'archive.zip');
+  // 单选一个文件时，默认用它的名字
+  let suggest = base + '.zip';
+  if (paths.length === 1) {
+    const nm = String(paths[0]).split('/').pop() || '';
+    if (nm) suggest = (nm.replace(/\.(zip|tar|gz|tgz|xz|bz2|7z|rar)$/i, '') || nm) + '.zip';
+  }
+
+  const v = await fxPrompt('创建压缩文件', '文件名', suggest, 'archive.zip');
+  if (!v) return;
+  let name = v.trim();
   if (!name) return;
+  // 用户没写后缀就补 .zip；写了别的后缀直接拒绝，别让它到后端才报错
+  if (!/\.zip$/i.test(name)) {
+    if (/\.(7z|tar|gz|tgz|xz|bz2|zst|rar)$/i.test(name)) {
+      fxToast('后端只支持 zip，其它格式暂不支持');
+      return;
+    }
+    name += '.zip';
+  }
   const target = joinPath(dir, name.replace(/\//g, '_'));
   try {
     const added = await fxPostJSON('/api/fs/archive/create', { archive: target, sources: paths, sub: '' });
-    fxToast('已压缩 ' + (added && added.length ? added.length : paths.length) + ' 项');
+    fxToast('已压缩 ' + (added && added.length ? added.length : paths.length) + ' 项到 ' + name);
     fxClearSel();
     fxLoad(FX.active);
-  } catch (e) { fxToast('压缩失败：' + e.message); }
+  } catch (e) {
+    fxToast('压缩失败：' + e.message);
+  }
 }
 
 async function fxExtractSelected() {
@@ -6913,6 +7096,24 @@ const FX_HTML = `
              enterkeyhint="send" spellcheck="false" placeholder="输入后回车发送">
     </div>
   </div>
+  <div class="fx-apps" id="fxApps">
+    <div class="fx-apps-top">
+      <button class="fx-apps-back" onclick="fxAppsClose()" aria-label="返回">${icon('back', 22)}</button>
+      <div class="fx-apps-title" id="fxAppsTitle">已安装应用</div>
+      <div class="fx-apps-search">
+        <input type="text" id="fxAppsQuery" autocomplete="off" autocapitalize="off"
+               spellcheck="false" placeholder="搜索应用名或包名" enterkeyhint="search">
+        <button class="fx-apps-clear" onclick="fxAppsClearQuery()" aria-label="清除">×</button>
+      </div>
+      <button class="fx-apps-act" id="fxAppsSearchBtn" onclick="fxAppsSearchOpen()" aria-label="搜索">${icon('search', 22)}</button>
+      <button class="fx-apps-act" onclick="fxAppsMoreSheet()" aria-label="更多">${icon('more', 22)}</button>
+    </div>
+    <div class="fx-apps-tabs">
+      <button class="fx-apps-tab on" data-sys="0" onclick="fxAppsTab(0)">用户应用</button>
+      <button class="fx-apps-tab" data-sys="1" onclick="fxAppsTab(1)">系统应用</button>
+    </div>
+    <div class="fx-apps-list" id="fxAppsList"></div>
+  </div>
 `;
 
 let fxBooted = false;
@@ -6991,6 +7192,7 @@ function fxMoreSheet() {
     items.push({ icon: 'unzip', label: '解压到对侧', onclick: 'fxSheetClose();fxExtractSelected()' });
     items.push({ icon: 'perm', label: '权限', onclick: 'fxSheetClose();fxPermSelected()' });
   }
+  items.push({ icon: 'apps', label: '已安装应用', onclick: 'fxSheetClose();fxAppsOpen()' });
   items.push({ icon: 'refresh', label: '刷新', onclick: 'fxSheetClose();fxLoad(FX.active)' });
   items.push({ icon: 'settings', label: '设置', onclick: 'fxSheetClose();switchPage(\'settings\')' });
   fxSheet(sheetHTML({ title: '更多', items }));
@@ -7440,6 +7642,350 @@ function fxLegacyStartPick(title, filter, onPick, options) {
 // 页面里旧名字一律转发到新实现，调用点一行都不用改
 function fmOpenFileManager() { return fxOpen(); }
 function fmStartPick(t, f, cb, o) { return fxLegacyStartPick(t, f, cb, o); }
+
+
+/* ===== 已安装应用（MT 2.26.11 复刻） =====
+ *
+ *  数据全部来自后端：
+ *    GET  /api/apps/installed?system=0|1   列表
+ *    GET  /api/apps/detail?package=        13 项详情
+ *    GET  /api/apps/icon?package=          图标（base64）
+ *    POST /api/apps/extract                提取安装包
+ *    POST /api/apps/launch  /  uninstall   启动 / 卸载
+ *    GET  /api/root/status                 提取按钮是否可用
+ */
+const FX_APPS = {
+  open: false,
+  system: 0,          // 0 用户应用 / 1 系统应用
+  rows: [],
+  query: '',
+  loading: false,
+  rooted: null,
+  icons: new Map(),   // package -> dataURL
+  iconQueue: [],
+  iconRunning: 0,
+};
+
+/** 打开「已安装应用」页。 */
+function fxAppsOpen() {
+  const el = document.getElementById('fxApps');
+  if (!el) return;
+  FX_APPS.open = true;
+  FX_APPS.query = '';
+  el.classList.add('show');
+  const q = document.getElementById('fxAppsQuery');
+  if (q) q.value = '';
+  el.classList.remove('searching');
+  fxAppsTab(FX_APPS.system);
+  fxRootStatus();
+}
+
+function fxAppsClose() {
+  FX_APPS.open = false;
+  const el = document.getElementById('fxApps');
+  if (el) el.classList.remove('show', 'searching');
+  const q = document.getElementById('fxAppsQuery');
+  if (q) q.value = '';
+  FX_APPS.query = '';
+}
+
+/** 切 tab：立即重新拉列表。 */
+function fxAppsTab(sys) {
+  FX_APPS.system = Number(sys) ? 1 : 0;
+  document.querySelectorAll('.fx-apps-tab').forEach(btn => {
+    btn.classList.toggle('on', Number(btn.dataset.sys) === FX_APPS.system);
+  });
+  fxAppsLoad();
+}
+
+/** 拉列表。加载期间显示进度。 */
+async function fxAppsLoad() {
+  const list = document.getElementById('fxAppsList');
+  if (!list) return;
+  FX_APPS.loading = true;
+  list.innerHTML = '<div class="fx-apps-empty">正在读取应用列表…</div>';
+  try {
+    const rows = await fxApi('/api/apps/installed?system=' + FX_APPS.system);
+    FX_APPS.rows = Array.isArray(rows) ? rows : [];
+  } catch (e) {
+    FX_APPS.rows = [];
+    list.innerHTML = '<div class="fx-apps-empty">读取失败：' + esc(e.message || e) + '</div>';
+    FX_APPS.loading = false;
+    return;
+  }
+  FX_APPS.loading = false;
+  fxAppsRender();
+  prefetchIcons(FX_APPS.rows);
+}
+// 供脚本以外的地方刷新（提取/卸载后）
+window.fxAppsRefresh = fxAppsLoad;
+
+/** 真正的过滤：应用名 + 包名，不区分大小写、子串匹配。 */
+function fxAppsFiltered() {
+  const q = FX_APPS.query.trim().toLowerCase();
+  if (!q) return FX_APPS.rows;
+  return FX_APPS.rows.filter(app =>
+    String(app.label || '').toLowerCase().includes(q)
+    || String(app.package || '').toLowerCase().includes(q));
+}
+
+function fxAppsRender() {
+  const list = document.getElementById('fxAppsList');
+  if (!list) return;
+  const rows = fxAppsFiltered();
+
+  if (!rows.length) {
+    const msg = FX_APPS.query.trim()
+      ? '没有匹配的应用'
+      : (FX_APPS.system ? '没有系统应用' : '没有用户应用');
+    list.innerHTML = '<div class="fx-apps-empty">' + msg
+      + (FX_APPS.query.trim() ? '<br><button onclick="fxAppsClearQuery()">清除搜索</button>' : '')
+      + '</div>';
+    return;
+  }
+
+  list.innerHTML = rows.map(app => {
+    // 注意：变量名不能叫 icon，会遮蔽全局的 icon() 图标函数
+    const iconUrl = FX_APPS.icons.get(app.package);
+    const ver = app.versionName || (app.versionCode ? String(app.versionCode) : '');
+    const sub = [ver, app.sizeText || ''].filter(Boolean).join(' · ');
+    return `<div class="fx-app-row" data-pkg="${esc(app.package)}" onclick="fxAppOpenDetail(this.dataset.pkg)">`
+      + `<div class="fx-app-ico">${iconUrl ? `<img src="${iconUrl}" alt="">` : icon('apk', 24)}</div>`
+      + `<div class="fx-app-main">`
+      + `<div class="fx-app-name">${esc(app.label || app.package)}</div>`
+      + `<div class="fx-app-sub">${esc(sub)}</div>`
+      + `<div class="fx-app-pkg">${esc(app.package)}</div>`
+      + `</div></div>`;
+  }).join('');
+}
+
+/** 搜索：进入输入态，输入即过滤，不用回车。 */
+function fxAppsSearchOpen() {
+  const el = document.getElementById('fxApps');
+  if (!el) return;
+  el.classList.add('searching');
+  const q = document.getElementById('fxAppsQuery');
+  if (q) {
+    q.focus();
+    if (!q.__bound) {
+      q.__bound = true;
+      q.addEventListener('input', () => {
+        FX_APPS.query = q.value;
+        fxAppsRender();
+      });
+    }
+  }
+}
+
+function fxAppsClearQuery() {
+  const q = document.getElementById('fxAppsQuery');
+  if (q) q.value = '';
+  FX_APPS.query = '';
+  fxAppsRender();
+  if (q) q.focus();
+}
+
+/** 图标按需拉取：一次最多 6 个并发，避免上百个应用同时打后端。 */
+function prefetchIcons(rows) {
+  FX_APPS.iconQueue = rows.filter(r => !FX_APPS.icons.has(r.package)).map(r => r.package);
+  pumpIcons();
+}
+
+function pumpIcons() {
+  while (FX_APPS.iconRunning < 6 && FX_APPS.iconQueue.length) {
+    const pkg = FX_APPS.iconQueue.shift();
+    if (FX_APPS.icons.has(pkg)) continue;
+    FX_APPS.iconRunning++;
+    fetchAppIcon(pkg).finally(() => {
+      FX_APPS.iconRunning--;
+      pumpIcons();
+    });
+  }
+}
+
+async function fetchAppIcon(pkg) {
+  try {
+    const res = await fetch(API_BASE + '/api/apps/icon?package=' + encodeURIComponent(pkg));
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data || !data.success || !data.icon) return;
+    const url = `data:${data.mime || 'image/png'};base64,${data.icon}`;
+    FX_APPS.icons.set(pkg, url);
+    // 只更新已经在屏幕上的那一行，避免整表重绘
+    const row = document.querySelector(`.fx-app-row[data-pkg="${cssEscape(pkg)}"] .fx-app-ico`);
+    if (row) row.innerHTML = `<img src="${url}" alt="">`;
+  } catch (e) { /* 图标失败不影响列表 */ }
+}
+
+function cssEscape(value) {
+  return String(value).replace(/["\\]/g, '\\$&');
+}
+
+/** 是否有 root（提取安装包能不能用）。 */
+async function fxRootStatus() {
+  if (FX_APPS.rooted !== null) return FX_APPS.rooted;
+  try {
+    const data = await fxApi('/api/root/status');
+    FX_APPS.rooted = !!(data && data.rooted);
+  } catch (e) {
+    FX_APPS.rooted = false;
+  }
+  return FX_APPS.rooted;
+}
+
+/** 右上角三点：刷新 / 排序说明。 */
+function fxAppsMoreSheet() {
+  const items = [
+    { icon: 'refresh', label: '刷新', onclick: 'fxSheetClose();fxAppsLoad()' },
+    { icon: 'apps', label: FX_APPS.system ? '切换到用户应用' : '切换到系统应用',
+      onclick: 'fxSheetClose();fxAppsTab(' + (FX_APPS.system ? 0 : 1) + ')' },
+    { icon: 'search', label: '搜索', onclick: 'fxSheetClose();fxAppsSearchOpen()' },
+  ];
+  fxSheet(sheetHTML({ title: '已安装应用', items }));
+}
+
+/** 点击某一行 → 详情弹窗。 */
+async function fxAppOpenDetail(pkg) {
+  const app = FX_APPS.rows.find(a => a.package === pkg) || { package: pkg, label: pkg };
+  let detail = null;
+  let err = '';
+  try {
+    detail = await fxApi('/api/apps/detail?package=' + encodeURIComponent(pkg));
+  } catch (e) {
+    err = e.message || String(e);
+  }
+  const iconUrl = FX_APPS.icons.get(pkg);
+
+  const rows = [];
+  const push = (k, v) => rows.push(`<div class="fx-kv"><div class="fx-kv-k">${esc(k)}</div>`
+    + `<div class="fx-kv-v">${esc(v == null || v === '' ? '—' : String(v))}</div></div>`);
+
+  if (detail) {
+    // 顺序照 MT：包名 → 版本号 → 大小 → 签名 → 加固 → 目标/最低系统
+    // → 两个数据目录 → APK 路径 → 首次安装 → 最后更新 → UID
+    push('包名', detail.package || pkg);
+    push('版本号', detail.versionCode);
+    push('安装包大小', detail.totalSizeText || bytesText(detail.totalSize));
+    push('签名状态', detail.signatures);
+    push('加固状态', detail.hardened);
+    push('目标系统', detail.targetSdkText);
+    push('最低系统', detail.minSdkText);
+    push('数据目录1', detail.dataDir1);
+    push('数据目录2', detail.dataDir2);
+    push('APK路径', detail.codePath);
+    push('首次安装', detail.firstInstall);
+    push('最后更新', detail.lastUpdate);
+    push('UID', detail.uid);
+  }
+
+  const head = `<div class="fx-app-det-head">`
+    + `<div class="fx-app-det-ico">${iconUrl ? `<img src="${iconUrl}" alt="">` : icon('apk', 26)}</div>`
+    + `<div><div class="fx-app-det-name">${esc(app.label || pkg)}</div>`
+    + `<div class="fx-app-det-ver">${esc(detail ? (detail.versionName || '') : '')}</div></div>`
+    + `</div>`;
+
+  const body = head + (err
+    ? `<div class="fx-dlg-text" style="margin-top:10px">读取详情失败：${esc(err)}</div>`
+    : `<div style="margin-top:6px">${rows.join('')}</div>`);
+
+  const canExtract = await fxRootStatus();
+  const res = await fxModal({
+    title: '应用详情',
+    body,
+    wide: true,
+    buttons: [
+      { label: '更多', value: 'more' },
+      { label: '提取安装包', value: 'extract', primary: true, disabled: !canExtract },
+    ],
+    onOpen: root => {
+      const dlg = root.querySelector('.fx-dlg');
+      if (dlg) dlg.classList.add('is-light');
+      // 左「更多」右「提取」，两边分开
+      const foot = root.querySelector('.fx-dlg-foot');
+      if (foot) foot.style.justifyContent = 'space-between';
+      // 没 root 就把提取按钮置灰并说明原因（MT 也是点了才提示）
+      const btn = root.querySelectorAll('.fx-dlg-btn')[1];
+      if (btn && !canExtract) {
+        btn.style.opacity = '0.4';
+        btn.title = '文件管理器需要 root 权限';
+      }
+    },
+  });
+
+  if (res === 'extract') {
+    if (!canExtract) { fxToast('提取安装包需要 root 权限，请以 root 身份运行文件管理器'); return; }
+    fxAppExtract(app);
+  } else if (res === 'more') {
+    fxAppMoreSheet(app);
+  }
+}
+
+/** 详情底部「更多」的子菜单：启动 / 详情 / 卸载。 */
+function fxAppMoreSheet(app) {
+  const items = [
+    { icon: 'play', label: '启动', onclick: `fxSheetClose();fxAppLaunch('${app.package}')` },
+    { icon: 'info', label: '详情', onclick: `fxSheetClose();fxAppOpenDetail('${app.package}')` },
+    { icon: 'uninstall', label: '卸载', danger: true,
+      onclick: `fxSheetClose();fxAppUninstall('${app.package}','${(app.label || '').replace(/'/g, "\\'")}')` },
+  ];
+  fxSheet(sheetHTML({ title: app.label || app.package, items }));
+}
+
+async function fxAppLaunch(pkg) {
+  try {
+    await fxPostJSON('/api/apps/launch', { package: pkg });
+  } catch (e) {
+    fxToast('启动失败：' + e.message);
+  }
+}
+
+async function fxAppUninstall(pkg, label) {
+  const ok = await fxConfirm('卸载', `确定卸载「${label || pkg}」？`);
+  if (!ok) return;
+  try {
+    await fxPostJSON('/api/apps/uninstall', { package: pkg });
+    fxToast('已卸载 ' + (label || pkg));
+    fxAppsLoad();
+  } catch (e) {
+    fxToast('卸载失败：' + e.message);
+  }
+}
+
+/** 提取安装包：复制 base + split 到 /sdcard/Download。 */
+async function fxAppExtract(app) {
+  const pkg = app.package;
+  const dest = '/sdcard/Download';
+  fxToast('正在提取…');
+  try {
+    const written = await fxPostJSON('/api/apps/extract', {
+      package: pkg,
+      dest,
+      label: app.label || pkg,
+    });
+    const list = Array.isArray(written) ? written : [];
+    if (!list.length) { fxToast('提取失败：没有写出文件'); return; }
+    fxToast('已提取到 ' + list.join('、'));
+    await fxModal({
+      title: '提取完成',
+      body: `<div class="fx-dlg-text">${list.map(esc).join('<br>')}</div>`,
+      buttons: [{ label: '好', value: true, primary: true }],
+      onOpen: root => { const d = root.querySelector('.fx-dlg'); if (d) d.classList.add('is-light'); },
+    });
+    fxAppsLoad();
+  } catch (e) {
+    fxToast('提取失败：' + e.message);
+  }
+}
+
+/** 字节数 → 人类可读（后端已给 sizeText，这里只做兜底）。 */
+function bytesText(n) {
+  const v = Number(n) || 0;
+  if (!v) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0, x = v;
+  while (x >= 1024 && i < units.length - 1) { x /= 1024; i++; }
+  return x.toFixed(2) + ' ' + units[i];
+}
 
 </script>
 </body>
