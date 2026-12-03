@@ -680,9 +680,9 @@ body.modal-open { overflow: hidden; }
 
 /* ---------- 列表行 ---------- */
 .fx-row {
-  display: flex; align-items: center; gap: 12px;
-  padding: 8px 12px;
-  min-height: 60px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 10px;
+  min-height: 52px;
   border-bottom: 1px solid var(--fx-fm-line);
   font-size: 16px;
   cursor: pointer;
@@ -697,12 +697,13 @@ body.modal-open { overflow: hidden; }
 .fx-row.fx-up { min-height: 52px; }
 .fx-row.fx-up .fx-row-icon { background: transparent; color: var(--fx-fm-dim); }
 .fx-row-icon {
-  flex: 0 0 auto; width: 42px; height: 42px;
+  flex: 0 0 auto;
+  width: var(--fx-icon, 34px); height: var(--fx-icon, 34px);
   display: flex; align-items: center; justify-content: center;
   color: #cfcfd4;
-  background: #2f2f32; border-radius: 10px;
+  background: #2f2f32; border-radius: 8px;
 }
-.fx-row-icon svg { width: 24px; height: 24px; }
+.fx-row-icon svg { width: var(--fx-icon-svg, 19px); height: var(--fx-icon-svg, 19px); }
 .fx-row.dir .fx-row-icon { color: #f0c040; }
 .fx-row-main { flex: 1 1 auto; min-width: 0; }
 .fx-row-name {
@@ -1099,12 +1100,14 @@ body.fm-files .topbar { display: none; }
    MT 的行高和字号是跟着密度走的，这里用 clamp() 让它们随视口宽度连续变化，
    这样在 360dp 手机和 800dp 平板都不会出现「名字被截断」或「行特别空」。 */
 #page-files {
-  --fx-row-h: clamp(56px, 13.5vw, 72px);
-  --fx-row-pad: clamp(8px, 2.2vw, 14px);
-  --fx-icon: clamp(38px, 10vw, 52px);
-  --fx-icon-svg: clamp(20px, 5.4vw, 28px);
-  --fx-name-fs: clamp(15px, 4.1vw, 18px);
-  --fx-meta-fs: clamp(11.5px, 3.1vw, 13.5px);
+  /* 尺寸对齐截图：行更矮、图标更小。之前 38~52px 的图标和 56~72px 的行
+     在手机上显得特别笨重，列表一屏放不下几行。 */
+  --fx-row-h: clamp(50px, 11.5vw, 60px);
+  --fx-row-pad: clamp(6px, 1.6vw, 10px);
+  --fx-icon: clamp(32px, 8vw, 40px);
+  --fx-icon-svg: clamp(17px, 4.3vw, 22px);
+  --fx-name-fs: clamp(14.5px, 4vw, 17px);
+  --fx-meta-fs: clamp(11px, 2.9vw, 12.5px);
 }
 .fx-row { min-height: var(--fx-row-h); padding: var(--fx-row-pad) clamp(10px, 3vw, 16px); }
 .fx-row-icon { width: var(--fx-icon); height: var(--fx-icon); }
@@ -1121,6 +1124,34 @@ body.fm-files .topbar { display: none; }
 /* 超窄屏（小屏手机）：优先保证名字能看清，元信息允许更省空间 */
 @media (max-width: 360px) {
   #page-files { --fx-name-fs: 14.5px; --fx-meta-fs: 11px; --fx-icon: 36px; }
+}
+
+/* 文件管理页要占满整个宽度：外面 .content 的左右内边距会让它两边各缩进去一截，
+   看起来「上下宽窄不对」。这里只在文件页生效，其它页面不动。 */
+body.fm-files .content { padding-left: 0 !important; padding-right: 0 !important; }
+body.fm-files #page-files { padding-left: 0 !important; padding-right: 0 !important; }
+/* 顶栏和底栏左右也别再多留白，MT 是贴着屏幕边的 */
+body.fm-files .fx-titlebar { padding-left: 4px; padding-right: 4px; }
+body.fm-files .fx-bar { padding-left: 0; padding-right: 0; }
+
+/* 所有者选择：MT 是一列单选项，底部固定取消/确定 */
+.fx-owner-list { max-height: 52vh; overflow-y: auto; margin: -4px 0; }
+.fx-owner-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 2px; cursor: pointer;
+  border-bottom: 0.5px solid rgba(255,255,255,0.08);
+}
+.fx-owner-row:last-child { border-bottom: 0; }
+.fx-owner-ico { flex: 0 0 auto; color: #b9b9be; display: flex; }
+.fx-owner-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.fx-owner-name {
+  font-size: 15px; color: #ececee;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fx-owner-sub { font-size: 11.5px; color: #9a9a9e; margin-top: 1px; }
+.fx-owner-row input[type=radio] {
+  flex: 0 0 auto; width: 21px; height: 21px;
+  accent-color: #4d9cf5;
 }
 </style>
 </head>
@@ -5623,6 +5654,7 @@ const ICONS = {
   view: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   more: '<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>',
   menu: '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
+  phone: '<rect x="6" y="2" width="12" height="20" rx="2"/><line x1="10" y1="18" x2="14" y2="18"/>',
   swap: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
   eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
   home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -5789,10 +5821,6 @@ function kindOf(entry) {
 
 function isArchive(entry) {
   return !entry.is_dir && /\.(zip|tar|gz|tgz|xz|bz2|7z|rar|zst)$/i.test(entry.name || '');
-}
-
-function isScript(entry) {
-  return !entry.is_dir && /\.(sh|bash|zsh)$/i.test(entry.name || '');
 }
 
 // ---------- HTML 小工具 ----------
@@ -7081,52 +7109,37 @@ async function fxPropsSelected() {
 }
 
 function fxPropsBody(p) {
-  let h = '<div class="fx-attr">';
-  h += fxGroup('基本信息');
-  h += fxKv('名称', esc(p.name));
-  h += fxKv('路径', esc(p.path));
-  h += fxKv('类型', esc(p.kind || (p.is_dir ? '文件夹' : '文件')));
-  h += fxKv('大小', esc(p.size_text));
-  if (!p.is_dir) h += fxKv('占用', esc(p.disk_usage_text || ''));
+  // MT 的属性页是一列平铺（名称/目录/类型/大小/修改时间/权限/所有者/用户组），
+  // 没有「基本信息」「时间」这种分组标题。之前我分的组太啰嗦，改平。
+  const rows = [
+    ['名称', esc(p.name)],
+    ['目录', esc(parentOf(p.path) + '/')],
+    ['类型', esc(p.is_dir ? '文件夹' : '文件')],
+    ['大小', esc(p.size_text) + (p.disk_usage_text ? ` <span class="fx-dim">(${p.disk_usage || 0})</span>` : '')],
+    ['修改时间', esc(fmtTimeFull(p.mtime) || '—'), 'fxModalClose();fxMtimeSelected()'],
+  ];
+  if (p.is_symlink) rows.push(['链接目标', esc(p.symlink_target || '—')]);
 
-  h += fxGroup('时间');
-  h += fxKv('修改时间', esc(fmtTimeFull(p.mtime) || '—'), 'fxModalClose();fxMtimeSelected()');
-  h += fxKv('访问时间', esc(fmtTimeFull(p.atime) || '—'));
-  h += fxKv('状态变更', esc(fmtTimeFull(p.ctime) || '—'));
+  rows.push(['权限', esc(p.mode_text) + `(${(p.perm || 0).toString(8)})`, 'fxModalClose();fxPermSelected()']);
+  rows.push(['所有者', esc(p.user_name), 'fxModalClose();fxOwnerSelected()']);
+  rows.push(['用户组', esc(p.group_name), 'fxModalClose();fxOwnerSelected()']);
 
-  h += fxGroup('权限与属主');
-  h += fxKv('权限', esc(p.mode_text) + ` <span class="fx-dim">(${(p.perm || 0).toString(8)})</span>`,
-    'fxModalClose();fxPermSelected()');
-  const special = [p.suid && 'suid', p.sgid && 'sgid', p.sticky && 'sticky'].filter(Boolean).join(' / ');
-  if (special) h += fxKv('特殊位', esc(special));
-  h += fxKv('属主/组', `${esc(p.user_name)} <span class="fx-dim">(${p.uid})</span>`
-    + ` <span class="fx-dim">·</span> ${esc(p.group_name)} <span class="fx-dim">(${p.gid})</span>`,
-    'fxModalClose();fxOwnerSelected()');
-
-  h += fxGroup('文件信息');
-  h += fxKv('inode', esc(String(p.inode)));
-  h += fxKv('硬链接数', esc(String(p.nlink)));
-  if (p.selinux) h += fxKv('SELinux', `<span class="fx-mono">${esc(p.selinux)}</span>`);
-
+  // 附加信息只在有值时才出现，避免一堆「—」占位
   if (p.apk) {
     const a = p.apk;
-    h += fxGroup('APK 信息');
-    h += fxKv('包名', `<span class="fx-mono">${esc(a.package || '—')}</span>`);
-    if (a.label) h += fxKv('应用名', esc(a.label));
-    h += fxKv('版本名', esc(a.version_name || '—'));
-    h += fxKv('版本号', esc(String(a.version_code || '—')));
-    h += fxKv('minSdk / targetSdk', esc((a.min_sdk || '—') + ' / ' + (a.target_sdk || '—')));
-    h += fxKv('签名方案', esc(a.schemes || '未签名'));
-    if (a.cert_sha256) h += fxKv('证书 SHA-256', `<span class="fx-mono">${esc(a.cert_sha256)}</span>`);
+    rows.push(['包名', `<span class="fx-mono">${esc(a.package || '—')}</span>`]);
+    if (a.version_name) rows.push(['版本', esc(a.version_name)]);
+    if (a.cert_sha256) rows.push(['证书 SHA-256', `<span class="fx-mono">${esc(a.cert_sha256)}</span>`]);
   }
+  if (p.image) rows.push(['分辨率', esc(p.image.width + ' × ' + p.image.height)]);
+  if (p.selinux) rows.push(['SELinux', `<span class="fx-mono">${esc(p.selinux)}</span>`]);
 
-  if (p.image) {
-    h += fxGroup('图片');
-    h += fxKv('格式', esc(p.image.format || '—'));
-    h += fxKv('分辨率', esc(p.image.width + ' × ' + p.image.height));
-  }
-  h += '</div>';
-  return h;
+  return '<div class="fx-attr">' + rows.map(([k, v, act]) =>
+    `<div class="fx-kv${act ? ' fx-kv-tap' : ''}"${act ? ` onclick="${act}"` : ''}>`
+    + `<div class="fx-kv-k">${esc(k)}</div>`
+    + `<div class="fx-kv-v">${v}</div>`
+    + (act ? '<div class="fx-kv-arrow">›</div>' : '')
+    + `</div>`).join('') + '</div>';
 }
 
 // ---------- 权限 ----------
@@ -7278,50 +7291,56 @@ async function fxChecksum(p) {
   }
 }
 
+/** MT 的所有者是「一列单选项 + 底部取消/确定」，这里照做。
+ *
+ *  之前有个坑：从属性页点「所有者」时，属性弹窗还开着，新弹窗叠上去，
+ *  把属性弹窗的取消/确定挡住了，看起来「没有按钮」。现在开新弹窗前先关旧的。 */
 async function fxOwnerSelected() {
   const paths = fxSelPaths();
-  if (!paths.length) return;
+  if (!paths.length) { fxToast('先选中文件'); return; }
   const many = paths.length > 1;
   const p = many ? null : FM_PROPS;
-  let users = [], groups = [];
-  try { [users, groups] = await Promise.all([fxApi('/api/fs/users'), fxApi('/api/fs/groups')]); }
-  catch (e) { fxToast('读取用户列表失败：' + e.message); return; }
 
-  const opts = (list, cur) => {
-    const head = (cur == null) ? '<option value="" selected>（不修改）</option>' : '';
-    return head + (list || []).map(it =>
-      `<option value="${it.id}"${it.id === cur ? ' selected' : ''}>${esc(it.name)} - ${it.id}</option>`).join('');
-  };
+  let users = [];
+  try { users = await fxApi('/api/fs/users') || []; }
+  catch (e) { fxToast('读取用户列表失败：' + e.message); return; }
+  if (!users.length) { fxToast('读不到用户列表'); return; }
+
+  const cur = p ? p.uid : null;
+  // 单列单选，和截图一致：手机图标 + 名字 (uid) + 右侧单选
+  const rows = users.map((u, i) =>
+    `<label class="fx-owner-row">
+      <span class="fx-owner-ico">${icon('phone', 20)}</span>
+      <span class="fx-owner-main">
+        <span class="fx-owner-name">${esc(u.name)} (${u.id})</span>
+        <span class="fx-owner-sub">${u.id < 10000 ? '系统' : '应用'}</span>
+      </span>
+      <input type="radio" name="fxOwnerPick" value="${u.id}"${u.id === cur ? ' checked' : ''}>
+    </label>`).join('');
+
+  // 注意：先把旧的属性弹窗关掉，否则新弹窗会被压在下面、按钮看不见
+  fxModalClose();
 
   fxModal({
-    title: '所有者与用户组',
-    body: (many ? `<div class="fx-note">将对选中的 ${paths.length} 项同时修改。</div>` : '')
-      + `<label class="fx-dlg-label">所有者</label>`
-      + `<select class="fx-dlg-input" id="fxOgUid">${opts(users, p ? p.uid : null)}</select>`
-      + `<label class="fx-dlg-label" style="margin-top:10px;">用户组</label>`
-      + `<select class="fx-dlg-input" id="fxOgGid">${opts(groups, p ? p.gid : null)}</select>`
-      + (many || (p && p.is_dir)
-        ? `<label class="fx-chk"><input type="checkbox" id="fxOgFiles">同时应用到所有子文件</label>`
-          + `<label class="fx-chk"><input type="checkbox" id="fxOgDirs">同时应用到所有子文件夹</label>`
-        : ''),
+    title: '所有者',
+    body: `<div class="fx-owner-list" id="fxOwnerList">${rows}</div>`,
     buttons: [
       { label: '取消', value: null },
-      { label: '确定', value: 'ok', primary: true, onClick: () => applyOwner(paths) },
+      { label: '确定', value: 'ok', primary: true },
     ],
+  }).then(v => {
+    if (v !== 'ok') return;
+    const picked = document.querySelector('input[name=fxOwnerPick]:checked');
+    if (!picked) { fxToast('没有选择所有者'); return; }
+    applyOwner(paths, Number(picked.value), undefined);
   });
 }
 
-async function applyOwner(paths) {
-  const u = document.getElementById('fxOgUid');
-  const g = document.getElementById('fxOgGid');
-  const body = {
-    paths,
-    recurse_files: !!(document.getElementById('fxOgFiles') || {}).checked,
-    recurse_dirs: !!(document.getElementById('fxOgDirs') || {}).checked,
-  };
-  if (u && u.value !== '') body.uid = Number(u.value);
-  if (g && g.value !== '') body.gid = Number(g.value);
-  if (body.uid === undefined && body.gid === undefined) { fxToast('没有选择要改的项'); return false; }
+async function applyOwner(paths, uid, gid) {
+  const body = { paths };
+  if (uid != null) body.uid = uid;
+  if (gid != null) body.gid = gid;
+  if (body.uid === undefined && body.gid === undefined) { fxToast('没有要改的项'); return false; }
   try {
     await fxPostJSON('/api/fs/chown', body);
     fxToast('已修改所有者');
@@ -7578,26 +7597,30 @@ function fxToggleHidden() {
 // 这里只列 WebView 真能做到的：预览、编辑、安装、解压、执行、校验、属性。
 
 function fxOpenWithSheet(entry) {
-  const items = [];
   const name = entry.name || '';
-  const isText = /\.(txt|log|md|json|xml|conf|cfg|ini|prop|yml|yaml|sh|rc|toml|js|ts|css|html?|java|kt|c|h|cpp|py|go|rs)$/i.test(name);
-  const isImg = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i.test(name);
-  const isVid = /\.(mp4|m4v|webm|mov|3gp|mkv)$/i.test(name);
-  const isAud = /\.(mp3|wav|flac|m4a|ogg|aac|opus)$/i.test(name);
-  const isApk = /\.(apk|apks)$/i.test(name);
+  const isImg = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif|heic|heif)$/i.test(name);
+  const isVid = /\.(mp4|m4v|webm|mov|3gp|mkv|avi|ts)$/i.test(name);
+  const isAud = /\.(mp3|wav|flac|m4a|ogg|aac|opus|ape)$/i.test(name);
+  const isApk = /\.(apk|apks|xapk)$/i.test(name);
   const isZip = /\.(zip|tar|gz|tgz|xz|bz2|7z|rar|zst)$/i.test(name);
-  const isSh = /\.(sh|bash|zsh)$/i.test(name);
 
-  if (isText) items.push({ icon: 'text', label: '编辑文本', onclick: `fxSheetClose();fxEditFile(${jsq(entry.path)})` });
-  if (isImg) items.push({ icon: 'image', label: '查看图片', onclick: `fxSheetClose();fxPreview(${jsq(entry.path)},'image')` });
-  if (isVid) items.push({ icon: 'video', label: '播放视频', onclick: `fxSheetClose();fxPreview(${jsq(entry.path)},'video')` });
-  if (isAud) items.push({ icon: 'audio', label: '播放音频', onclick: `fxSheetClose();fxPreview(${jsq(entry.path)},'audio')` });
-  if (isZip) items.push({ icon: 'unzip', label: '浏览压缩包', onclick: `fxSheetClose();fxArcOpen(FX.active,${jsq(entry.path)})` });
-  if (isApk) items.push({ icon: 'apk', label: 'APK 信息', onclick: `fxSheetClose();fxApkInfo(${jsq(entry.path)})` });
-  if (isSh) items.push({ icon: 'terminal', label: '执行脚本', onclick: `fxSheetClose();fxRunScript(${jsq(entry.path)})` });
-  items.push({ icon: 'perm', label: '权限', onclick: `fxSheetClose();fxToggle(${jsq(entry.path)});fxPermSelected()` });
-  items.push({ icon: 'info', label: '属性', onclick: `fxSheetClose();fxToggle(${jsq(entry.path)});fxPropsSelected()` });
-
+  // MT 的「打开方式」是固定一排，不因为后缀而缺项。
+  // 之前我用 isText 把 sh 也算成文本，导致 .sh 只出现「编辑文本」、没有「执行脚本」；
+  // 而不带 .sh 后缀的脚本（很多驱动加载器就是无后缀）更是全都不认。
+  const items = [
+    { icon: 'text', label: '编辑文本', onclick: `fxSheetClose();fxEditFile(${jsq(entry.path)})` },
+    { icon: 'unzip', label: '浏览压缩包', onclick: `fxSheetClose();fxArcOpen(FX.active,${jsq(entry.path)})` },
+    { icon: 'image', label: '查看图片', onclick: `fxSheetClose();fxPreview(${jsq(entry.path)},'image')` },
+    { icon: 'video', label: '播放视频', onclick: `fxSheetClose();fxPreview(${jsq(entry.path)},'video')` },
+    { icon: 'audio', label: '播放音乐', onclick: `fxSheetClose();fxPreview(${jsq(entry.path)},'audio')` },
+    { icon: 'apk', label: 'APK 信息', onclick: `fxSheetClose();fxApkInfo(${jsq(entry.path)})` },
+    // 脚本：不再看后缀，一律给「Linux 脚本」入口，内部按文件头判断怎么跑
+    { icon: 'terminal', label: 'Linux 脚本', onclick: `fxSheetClose();fxRunScript(${jsq(entry.path)})` },
+    { icon: 'perm', label: '权限', onclick: `fxSheetClose();fxToggle(${jsq(entry.path)});fxPermSelected()` },
+    { icon: 'info', label: '属性', onclick: `fxSheetClose();fxToggle(${jsq(entry.path)});fxPropsSelected()` },
+  ];
+  // 明确是压缩包时，把「浏览压缩包」提到前面（符合直觉）
+  if (isZip) items.unshift(items.splice(1, 1)[0]);
   fxSheet(sheetHTML({ title: name, items }));
 }
 
@@ -7840,8 +7863,13 @@ async function fxRunScript(path) {
 
 /** 把选中的脚本 / 或当前行的单个脚本跑起来。 */
 async function fxExecSelected() {
-  const paths = fxSelPaths().filter(p => /\.(sh|bash|zsh)$/i.test(p));
-  if (!paths.length) { fxToast('选中的不是脚本（.sh）'); return; }
+  // 不再按 .sh 后缀过滤：很多脚本没有后缀（驱动加载器那种）。
+  // ksu_run 自己会看文件头，ELF 直接执行、文本交给 shell。
+  const paths = fxSelPaths().filter(p => {
+    const e = fxEntryOf(FX.active, p);
+    return e && !e.is_dir;
+  });
+  if (!paths.length) { fxToast('先选中要执行的脚本'); return; }
   await fxTermOpen(parentOf(paths[0]));
   if (!FX_TERM.id) return;
   await fxTermSendRaw(fmRunCommand(paths[0], paths.slice(1)) + '\n');
