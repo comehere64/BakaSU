@@ -626,6 +626,17 @@ body.modal-open { overflow: hidden; }
   padding: 0;
   background: var(--fx-fm-bg);
   color: var(--fx-fm-text);
+  -webkit-tap-highlight-color: transparent;
+  /* 文件管理页是「固定深灰」外观，不跟随 App 的明暗主题。
+     :root 里的 --fx-text / --fx-text3 会跟着主题走，浅色主题下它们是黑字/黑图标，
+     压在 #1b1b1d 的深灰底上就完全看不见了 —— 「已安装应用」页的返回/搜索/更多图标
+     和列表文字之前就是这样消失的。这里把整套正文色系在页面内钉死成深色底专用色。 */
+  --fx-text: #ececee;
+  --fx-text2: #b9b9be;
+  --fx-text3: #8e8e93;
+  --fx-line: #333336;
+  --fx-surface: #232325;
+  --fx-bg: #1b1b1d;
 }
 #page-files.active { display: flex; }
 
@@ -676,6 +687,7 @@ body.modal-open { overflow: hidden; }
   position: relative;
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 /* ---------- 列表行 ---------- */
@@ -693,6 +705,34 @@ body.modal-open { overflow: hidden; }
 .fx-row:last-child { border-bottom: 0; }
 .fx-row.sel { background: var(--fx-fm-sel); }
 .fx-row.sel .fx-row-name { color: #fff; }
+/* 按压 / 悬停反馈：用固定半透明白，别用会跟随主题变白的 --bg-tertiary，
+   否则浅色主题下一按整行发白，很刺眼。 */
+.fx-row, .fx-cell { transition: background 0.14s ease; }
+.fx-row:active, .fx-cell:active { background: rgba(255, 255, 255, 0.08); }
+@media (hover: hover) {
+  .fx-row:hover, .fx-cell:hover { background: rgba(255, 255, 255, 0.045); }
+}
+/* 键盘/外接设备操作时给个清晰的焦点环，触摸时不出现 */
+#page-files button:focus-visible, #page-files a:focus-visible, #page-files [onclick]:focus-visible {
+  outline: 2px solid var(--fx-accent, #4d9cf5);
+  outline-offset: 2px;
+}
+
+/* ---------- 统一交互手感（舒适 / 流畅） ---------- */
+/* 去掉移动端 300ms 点击延迟，按下立即有反馈 */
+.fx-bar-btn, .fx-tb-btn, .fx-apps-back, .fx-apps-act, .fx-apps-tab,
+.fx-app-row, .fx-row, .fx-cell, .fx-sheet-item, .fx-dlg-btn, .fx-up { touch-action: manipulation; }
+/* 操作条 / 地址栏不允许长按选中文字（列表里的文字仍可正常用） */
+.fx-bar, .fx-tb-main, .fx-apps-tabs, .fx-titlebar { -webkit-user-select: none; user-select: none; }
+.fx-tb-main { border-radius: 12px; transition: background 0.14s ease; }
+.fx-tb-main:active { background: rgba(255, 255, 255, 0.06); }
+/* 细滚动条，深灰底上用半透明白，别用跟随主题的颜色 */
+.fx-pane-list, .fx-apps-list { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.2) transparent; }
+.fx-pane-list::-webkit-scrollbar, .fx-apps-list::-webkit-scrollbar { width: 6px; }
+.fx-pane-list::-webkit-scrollbar-thumb, .fx-apps-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18); border-radius: 999px;
+}
+.fx-pane-list::-webkit-scrollbar-track, .fx-apps-list::-webkit-scrollbar-track { background: transparent; }
 .fx-row.pickable .fx-row-name { color: var(--fx-accent); }
 .fx-row.fx-up { min-height: 52px; }
 .fx-row.fx-up .fx-row-icon { background: transparent; color: var(--fx-fm-dim); }
@@ -761,7 +801,11 @@ body.modal-open { overflow: hidden; }
 @keyframes fxSpin { to { transform: rotate(360deg); } }
 
 /* ---------- 底部操作条 ---------- */
-/* 底部条：MT 是五个无文字的图标平铺（返回/前进、加号、交换、上级） */
+/* 底部条：MT 是五个无文字的图标平铺（返回/前进、加号、交换、上级）。
+   注意：这是一条「单层」条 —— #fxBar 本身就带 .fx-bar 类，里面的按钮直接作为
+   它的 flex 子项，别再套一层 .fx-bar（之前 fxRenderChrome 往 #fxBar.innerHTML 里
+   又塞了一个 <div class="fx-bar">，于是外层 space-between 只有一个子元素、
+   内层再按内容宽度 space-between，五个按钮就全挤成一堆了）。 */
 .fx-bar {
   flex: 0 0 auto;
   display: flex; align-items: center;
@@ -769,23 +813,29 @@ body.modal-open { overflow: hidden; }
   justify-content: space-between;
   background: var(--fx-fm-bg);
   border-top: 1px solid var(--fx-fm-line);
-  padding: 2px 8px calc(2px + var(--safe-bottom));
-  gap: 0;
+  min-height: 52px;
+  padding: 3px 6px calc(3px + var(--safe-bottom));
+  gap: 2px;
 }
 .fx-bar-btn {
-  flex: 0 0 auto;
+  flex: 1 1 0; min-width: 0;
   display: flex; align-items: center; justify-content: center;
-  padding: 8px 10px;
-  border: 0; border-radius: 10px;
+  height: 46px; padding: 0;
+  border: 0; border-radius: 12px;
   background: transparent; color: var(--fx-fm-text);
   font-family: inherit; cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.14s ease, transform 0.1s ease, opacity 0.14s ease;
 }
-.fx-bar-btn:active { background: #2c2c2f; }
-.fx-bar-btn svg { width: 22px; height: 22px; }
+.fx-bar-btn:active { background: rgba(255, 255, 255, 0.08); transform: scale(0.96); }
+.fx-bar-btn svg { width: 24px; height: 24px; }
+/* 到边界时（没有上一页 / 已在根目录）按钮变暗，像 MT 一样一眼就知道点不动 */
+.fx-bar-btn.off, .fx-bar-btn[disabled] { opacity: 0.32; pointer-events: none; }
 /* 多选态：上面一条「已选 N 项」，下面一排操作 */
 .fx-bar.sel {
   flex-direction: column; align-items: stretch;
   padding: 0 0 calc(0px + var(--safe-bottom));
+  min-height: 0;
   gap: 0;
 }
 .fx-bar-count {
@@ -968,6 +1018,14 @@ body.modal-open { overflow: hidden; }
 .fx-kv-v { flex: 1 1 auto; min-width: 0; color: #1a1a1a; font-size: 14px; word-break: break-all; }
 .fx-kv-tap { cursor: pointer; }
 .fx-kv-tap:active { opacity: 0.6; }
+/* 可跳转的路径（数据目录 / APK 路径）：点一下直接进文件管理器对应目录 */
+.fx-kv-link {
+  display: inline-flex; align-items: center; gap: 4px;
+  color: #0a84ff; text-decoration: none; cursor: pointer;
+  word-break: break-all;
+}
+.fx-kv-link:active { opacity: 0.55; }
+.fx-kv-link .fx-kv-arrow { color: #0a84ff; }
 .fx-kv-arrow { flex: 0 0 auto; color: #b0b0b5; font-size: 16px; line-height: 1; }
 .fx-dim { color: #8e8e93; font-size: 11px; }
 .fx-mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; }
@@ -1021,39 +1079,44 @@ body.modal-open { overflow: hidden; }
 .fx-apps.show { display: flex; }
 
 .fx-apps-top {
-  flex: 0 0 auto; height: 50px;
-  display: flex; align-items: center; gap: 4px;
-  padding: 0 6px 0 2px;
+  flex: 0 0 auto; height: 52px;
+  display: flex; align-items: center; gap: 2px;
+  padding: 0 4px;
   border-bottom: 1px solid var(--fx-fm-line);
 }
 .fx-apps-back, .fx-apps-act {
-  flex: 0 0 auto; width: 42px; height: 42px;
+  flex: 0 0 auto; width: 44px; height: 44px;
   display: flex; align-items: center; justify-content: center;
-  border: 0; background: transparent; color: var(--fx-text);
-  border-radius: 10px; cursor: pointer;
+  border: 0; background: transparent; color: var(--fx-fm-text);
+  border-radius: 12px; cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.14s ease, transform 0.1s ease;
 }
-.fx-apps-back:active, .fx-apps-act:active { background: rgba(128,128,128,0.15); }
+.fx-apps-back:active, .fx-apps-act:active { background: rgba(255,255,255,0.1); transform: scale(0.94); }
 .fx-apps-title {
   flex: 1 1 auto; min-width: 0;
-  font-size: 18px; color: var(--fx-text);
+  font-size: 18px; font-weight: 500; color: var(--fx-fm-text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 /* 搜索态：标题被输入框顶掉 */
 .fx-apps-search {
   flex: 1 1 auto; min-width: 0; display: none;
   align-items: center; gap: 6px;
+  height: 36px; padding: 0 10px; border-radius: 18px;
+  background: rgba(255,255,255,0.08);
 }
 .fx-apps.searching .fx-apps-title { display: none; }
 .fx-apps.searching .fx-apps-search { display: flex; }
 .fx-apps-search input {
   flex: 1 1 auto; min-width: 0; height: 34px;
   border: 0; outline: 0; background: transparent;
-  color: var(--fx-text); font-size: 15px; font-family: inherit;
+  color: var(--fx-fm-text); font-size: 15px; font-family: inherit;
 }
+.fx-apps-search input::placeholder { color: var(--fx-fm-dim); }
 .fx-apps-clear {
   flex: 0 0 auto; width: 26px; height: 26px; border: 0;
-  border-radius: 50%; background: rgba(128,128,128,0.28);
-  color: var(--fx-text); font-size: 15px; line-height: 1;
+  border-radius: 50%; background: rgba(255,255,255,0.16);
+  color: var(--fx-fm-text); font-size: 15px; line-height: 1;
   cursor: pointer; display: none;
 }
 .fx-apps.searching .fx-apps-clear { display: block; }
@@ -1066,10 +1129,11 @@ body.modal-open { overflow: hidden; }
 .fx-apps-tab {
   flex: 1 1 0; position: relative;
   padding: 11px 0 10px; border: 0; background: transparent;
-  color: var(--fx-text3); font-size: 15px; font-family: inherit;
-  cursor: pointer;
+  color: var(--fx-fm-dim); font-size: 15px; font-family: inherit;
+  cursor: pointer; touch-action: manipulation;
+  transition: color 0.16s ease;
 }
-.fx-apps-tab.on { color: var(--fx-accent, #4d9cf5); }
+.fx-apps-tab.on { color: var(--fx-accent, #4d9cf5); font-weight: 500; }
 .fx-apps-tab.on::after {
   content: ''; position: absolute; left: 50%; bottom: 0;
   transform: translateX(-50%);
@@ -1077,39 +1141,43 @@ body.modal-open { overflow: hidden; }
   background: var(--fx-accent, #4d9cf5);
 }
 
-.fx-apps-list { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+.fx-apps-list {
+  flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
 .fx-app-row {
   display: flex; align-items: center; gap: 12px;
-  padding: 9px 12px; cursor: pointer;
+  min-height: 64px; padding: 9px 12px; cursor: pointer;
+  transition: background 0.14s ease;
 }
-.fx-app-row:active { background: rgba(128,128,128,0.14); }
+.fx-app-row:active { background: rgba(255,255,255,0.07); }
 .fx-app-ico {
   flex: 0 0 auto; width: 46px; height: 46px; border-radius: 11px;
-  overflow: hidden; background: rgba(128,128,128,0.14);
+  overflow: hidden; background: rgba(255,255,255,0.08);
   display: flex; align-items: center; justify-content: center;
-  color: var(--fx-text3);
+  color: var(--fx-fm-dim);
 }
 .fx-app-ico img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .fx-app-main { flex: 1 1 auto; min-width: 0; }
 .fx-app-name {
-  font-size: 15px; color: var(--fx-text);
+  font-size: 15.5px; color: var(--fx-fm-text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .fx-app-sub {
-  margin-top: 2px; font-size: 12px; color: var(--fx-text3);
+  margin-top: 2px; font-size: 12px; color: var(--fx-fm-dim);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .fx-app-pkg {
-  margin-top: 1px; font-size: 11.5px; color: var(--fx-text3);
-  opacity: 0.78; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  margin-top: 1px; font-size: 11.5px; color: var(--fx-fm-dim);
+  opacity: 0.82; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .fx-apps-empty {
   padding: 48px 24px; text-align: center;
-  color: var(--fx-text3); font-size: 14px;
+  color: var(--fx-fm-dim); font-size: 14px;
 }
 .fx-apps-empty button {
   margin-top: 14px; padding: 8px 18px; border: 0; border-radius: 18px;
-  background: rgba(128,128,128,0.2); color: var(--fx-text);
+  background: rgba(255,255,255,0.12); color: var(--fx-fm-text);
   font-size: 14px; font-family: inherit; cursor: pointer;
 }
 
@@ -1202,7 +1270,7 @@ body.modal-open { overflow: hidden; }
   border: 0; border-radius: 50%; background: transparent;
   color: var(--fx-fm-text); cursor: pointer;
 }
-.fx-tb-btn:active { background: var(--bg-tertiary); }
+.fx-tb-btn:active { background: rgba(255, 255, 255, 0.08); transform: scale(0.94); }
 .fx-tb-main { flex: 1 1 auto; min-width: 0; padding: 0 4px; cursor: pointer; }
 .fx-tb-path {
   font-size: 17px; font-weight: 500; color: var(--fx-fm-text);
@@ -5173,6 +5241,7 @@ const ICONS = {
   text: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/>',
   link: '<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
   up: '<polyline points="15 18 9 12 15 6"/>',
+  down: '<polyline points="9 18 15 12 9 6"/>',
   back: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
   forward: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
   refresh: '<path d="M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8"/><path d="M21 3v5h-5"/>',
@@ -5473,29 +5542,32 @@ function addressHTML(o) {
 }
 
 /**
- * 底部操作条。MT 的做法：没选中时是「新建/排序/返回」这类常用项，
- * 选中后换成对选中项的操作，并且显示「已选 N 项」。
+ * 底部操作条的内容（注意：只返回 #fxBar 的「子节点」，不要自带 .fx-bar 外壳，
+ * 否则会和外层 #fxBar 形成双层 .fx-bar，按钮被挤成一堆）。
+ * MT 的做法：没选中时是五个平铺图标，选中后换成对选中项的操作并显示「已选 N 项」。
  */
 function actionBarHTML(o) {
   o = o || {};
   const n = o.count || 0;
+  const barBtn = (name, label, onclick, enabled) =>
+    `<button class="fx-bar-btn${enabled === false ? ' off' : ''}" ` +
+    `${enabled === false ? 'disabled ' : ''}onclick="${onclick}" ` +
+    `title="${esc(label)}" aria-label="${esc(label)}">${icon(name, 24)}</button>`;
+
   if (!n) {
-    return `<div class="fx-bar">`
-      + `<button class="fx-bar-btn" onclick="fxNav('back')" title="后退">${icon('back', 26)}</button>`
-      + `<button class="fx-bar-btn" onclick="fxNav('forward')" title="前进">${icon('forward', 26)}</button>`
-      + `<button class="fx-bar-btn" onclick="fxNewSheet()" title="新建">${icon('add', 26)}</button>`
-      + `<button class="fx-bar-btn" onclick="fxSwapPanes()" title="交换窗口">${icon('swap', 26)}</button>`
-      + `<button class="fx-bar-btn" onclick="fxNav('up')" title="上一级">${icon('up', 26)}</button>`
-      + `</div>`;
+    return barBtn('back', '后退', "fxNav('back')", o.canBack)
+      + barBtn('forward', '前进', "fxNav('forward')", o.canFwd)
+      + barBtn('add', '新建', "fxNewSheet()", true)
+      + barBtn('swap', '交换窗口', "fxSwapPanes()", true)
+      + barBtn('up', '上一级', "fxNav('up')", o.canUp);
   }
-  return `<div class="fx-bar sel">`
-    + `<div class="fx-bar-count" onclick="fxSelSheet()">已选 ${n} 项<span class="fx-bar-go">查看</span></div>`
+  return `<div class="fx-bar-count" onclick="fxSelSheet()">已选 ${n} 项<span class="fx-bar-go">查看</span></div>`
     + `<div class="fx-bar-acts">`
-    + `<button class="fx-bar-btn" onclick="fxAct('copy')">${icon('copy', 20)}<span>复制</span></button>`
-    + `<button class="fx-bar-btn" onclick="fxAct('cut')">${icon('cut', 20)}<span>剪切</span></button>`
-    + `<button class="fx-bar-btn" onclick="fxAct('delete')">${icon('trash', 20)}<span>删除</span></button>`
-    + `<button class="fx-bar-btn" onclick="fxAct('more')">${icon('more', 20)}<span>更多</span></button>`
-    + `</div></div>`;
+    + `<button class="fx-bar-btn" onclick="fxAct('copy')" aria-label="复制">${icon('copy', 20)}<span>复制</span></button>`
+    + `<button class="fx-bar-btn" onclick="fxAct('cut')" aria-label="剪切">${icon('cut', 20)}<span>剪切</span></button>`
+    + `<button class="fx-bar-btn" onclick="fxAct('delete')" aria-label="删除">${icon('trash', 20)}<span>删除</span></button>`
+    + `<button class="fx-bar-btn" onclick="fxAct('more')" aria-label="更多">${icon('more', 20)}<span>更多</span></button>`
+    + `</div>`;
 }
 
 /** 面包屑在长路径下自动贴到最右端，和 MT 一样先看见当前目录名。 */
@@ -5829,7 +5901,17 @@ function fxRenderChrome() {
     });
   }
   const bar = $('fxBar');
-  if (bar) bar.innerHTML = actionBarHTML({ count: FX.sel.size });
+  if (bar) {
+    const pp = FX.panes[FX.active] || FX.panes[0];
+    // .sel 类切到 #fxBar 本身（它是唯一的外壳），内容只放按钮/操作行
+    bar.classList.toggle('sel', FX.sel.size > 0);
+    bar.innerHTML = actionBarHTML({
+      count: FX.sel.size,
+      canBack: pp.hpos > 0,
+      canFwd: pp.hpos < (pp.hist ? pp.hist.length - 1 : 0),
+      canUp: !(pp.path === '/' && !pp.arc),
+    });
+  }
   // 面包屑滚到最右，先看到当前目录名
   const c = $('fxCrumbs');
   if (c) c.scrollLeft = c.scrollWidth;
@@ -7844,6 +7926,21 @@ function fxAppsMoreSheet() {
   fxSheet(sheetHTML({ title: '已安装应用', items }));
 }
 
+/** 点击应用详情里的路径 → 收起详情和「已安装应用」，打开文件管理器对应目录。
+ *  isFile：路径本身是文件（如 APK 路径）时，进它所在目录。 */
+function fxAppsOpenPath(path, isFile) {
+  const raw = String(path == null ? '' : path).trim();
+  if (!raw) return;
+  let target = raw.replace(/\/+$/, '') || '/';
+  if (isFile) {
+    const i = target.lastIndexOf('/');
+    target = i > 0 ? target.slice(0, i) : '/';
+  }
+  if (typeof fxModalClose === 'function') fxModalClose(null);
+  fxAppsClose();
+  if (typeof fxOpen === 'function') fxOpen(target);
+}
+
 /** 点击某一行 → 详情弹窗。 */
 async function fxAppOpenDetail(pkg) {
   const app = FX_APPS.rows.find(a => a.package === pkg) || { package: pkg, label: pkg };
@@ -7859,6 +7956,15 @@ async function fxAppOpenDetail(pkg) {
   const rows = [];
   const push = (k, v) => rows.push(`<div class="fx-kv"><div class="fx-kv-k">${esc(k)}</div>`
     + `<div class="fx-kv-v">${esc(v == null || v === '' ? '—' : String(v))}</div></div>`);
+  // 可点击跳转的路径：点一下收起「已安装应用」并进入文件管理器对应目录
+  const pushPath = (k, v, isFile) => {
+    const val = v == null ? '' : String(v);
+    if (!val) { push(k, v); return; }
+    rows.push(`<div class="fx-kv"><div class="fx-kv-k">${esc(k)}</div>`
+      + `<div class="fx-kv-v"><a class="fx-kv-link" href="javascript:void(0)" `
+      + `onclick="fxAppsOpenPath(${jsq(val)}, ${isFile ? 1 : 0})">${esc(val)}`
+      + `<span class="fx-kv-arrow">›</span></a></div></div>`);
+  };
 
   if (detail) {
     // 顺序照 MT：包名 → 版本号 → 大小 → 签名 → 加固 → 目标/最低系统
@@ -7870,9 +7976,9 @@ async function fxAppOpenDetail(pkg) {
     push('加固状态', detail.hardened);
     push('目标系统', detail.targetSdkText);
     push('最低系统', detail.minSdkText);
-    push('数据目录1', detail.dataDir1);
-    push('数据目录2', detail.dataDir2);
-    push('APK路径', detail.codePath);
+    pushPath('数据目录1', detail.dataDir1, 0);
+    pushPath('数据目录2', detail.dataDir2, 0);
+    pushPath('APK路径', detail.codePath, 1);
     push('首次安装', detail.firstInstall);
     push('最后更新', detail.lastUpdate);
     push('UID', detail.uid);
