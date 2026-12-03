@@ -653,18 +653,27 @@ body.modal-open { overflow: hidden; }
 /* ---------- 双栏 ---------- */
 .fx-panes {
   flex: 1 1 auto; min-height: 0;
-  display: flex; flex-direction: column;
-  gap: 6px; padding: 6px;
+  display: flex; flex-direction: row;   /* MT 的双栏是一左一右 */
+  gap: 0; padding: 0;
 }
 .fx-pane {
-  flex: 1 1 0; min-height: 0;
+  flex: 1 1 0; min-width: 0; min-height: 0;
   display: flex; flex-direction: column;
   background: var(--fx-surface);
-  border: 1.5px solid transparent;
-  border-radius: var(--fx-radius);
+  border: 0;
+  border-radius: 0;
   overflow: hidden;
+  position: relative;
 }
-.fx-pane.active { border-color: var(--fx-accent); }
+/* 左右两栏之间一条分隔线（MT 就是一条细线）。用类而不是相邻选择器，稳定些 */
+.fx-pane.fx-pane-right { border-left: 1px solid var(--fx-line); }
+/* 活动栏用顶部一条高亮，而不是整圈边框，免得左右栏宽度跳变 */
+.fx-pane.active::before {
+  content: '';
+  position: absolute; left: 0; right: 0; top: 0; height: 2px;
+  background: var(--fx-accent);
+  z-index: 3; pointer-events: none;
+}
 .fx-pane.arc .fx-pane-list::before {
   content: '压缩包';
   position: absolute; right: 8px; top: 6px;
@@ -962,6 +971,82 @@ body.modal-open { overflow: hidden; }
   font-size: 11px; padding: 2px 0;
 }
 
+
+/* ===== 终端视图（MT 的「打开终端」） ===== */
+.fx-term {
+  position: absolute; inset: 0; z-index: 120;
+  display: none; flex-direction: column;
+  background: #0b0b0c; color: #e8e8e8;
+}
+.fx-term.show { display: flex; }
+.fx-term-head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; border-bottom: 0.5px solid #222;
+  flex: 0 0 auto;
+}
+.fx-term-title {
+  flex: 1 1 auto; min-width: 0;
+  font-size: 12px; color: #9a9a9e;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+.fx-term-btn {
+  flex: 0 0 auto; min-height: 30px; padding: 0 10px;
+  border: 0; border-radius: 8px; font-size: 12px; font-family: inherit;
+  background: #232325; color: #d8d8dc; cursor: pointer;
+}
+.fx-term-btn.danger { color: #ff453a; }
+.fx-term-out {
+  flex: 1 1 auto; min-height: 0; margin: 0; padding: 10px;
+  overflow: auto; white-space: pre-wrap; word-break: break-all;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px; line-height: 1.5;
+  -webkit-overflow-scrolling: touch;
+}
+.fx-term-out .a-b{color:#ff6b6b}.fx-term-out .a-g{color:#4ade80}
+.fx-term-out .a-y{color:#fbbf24}.fx-term-out .a-bl{color:#60a5fa}
+.fx-term-out .a-m{color:#c084fc}.fx-term-out .a-c{color:#22d3ee}
+.fx-term-out .a-dim{color:#8a8a8e}.fx-term-out .a-bold{font-weight:700}
+.fx-term-in {
+  display: flex; gap: 6px; padding: 8px;
+  padding-bottom: calc(8px + var(--safe-bottom));
+  border-top: 0.5px solid #222; flex: 0 0 auto;
+  background: #141416;
+}
+.fx-term-in input {
+  flex: 1 1 auto; min-width: 0; padding: 8px 10px;
+  border: 1px solid #333; border-radius: 8px;
+  background: #1c1c1e; color: #e8e8e8;
+  font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px;
+}
+
+/* ---------- MT 形态的顶栏（在文件管理页面内） ---------- */
+.fx-titlebar {
+  display: flex; align-items: center; gap: 4px;
+  padding: 8px 10px;
+  background: var(--fx-surface);
+  border-bottom: 0.5px solid var(--fx-line);
+  flex: 0 0 auto;
+}
+.fx-tb-btn {
+  flex: 0 0 auto; width: 38px; height: 38px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 10px; background: transparent;
+  color: var(--fx-text); cursor: pointer;
+}
+.fx-tb-btn:active { background: var(--bg-tertiary); }
+.fx-tb-main { flex: 1 1 auto; min-width: 0; }
+.fx-tb-path {
+  font-size: 16px; font-weight: 600; color: var(--fx-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fx-tb-sub {
+  font-size: 11px; color: var(--fx-text3); margin-top: 1px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* 文件管理页隐藏全局顶栏，用页面内这条（MT 就是这个布局） */
+body.fm-files .topbar { display: none; }
+#page-files { padding-top: 0 !important; }
 </style>
 </head>
 <body>
@@ -1160,10 +1245,6 @@ body.modal-open { overflow: hidden; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         <span>首页</span>
       </div>
-      <div class="bottombar-item" data-page="files" onclick="fmOpenFileManager()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-        <span>文件</span>
-      </div>
       <div class="bottombar-item" data-page="superuser" onclick="switchPage('superuser')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         <span>超级用户</span>
@@ -1311,6 +1392,7 @@ function fmInitNavGlass() {
 }
 
 function switchPage(page) {
+  if (page !== 'files') document.body.classList.remove('fm-files');
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('page-' + page).classList.add('active');
   document.querySelectorAll('.bottombar-item').forEach(item => {
@@ -1868,7 +1950,7 @@ document.getElementById('rebootBtn').addEventListener('click', () => {
 const FM_BACK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>';
 const FM_REBOOT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>';
 
-function isSubPage(page) { return page === 'keymint'; }
+function isSubPage(page) { return page === 'files' || page === 'keymint'; }
 
 function fmSyncTopbar(page) {
   const btn = document.getElementById('rebootBtn');
@@ -3586,7 +3668,12 @@ document.addEventListener('focusin', event => {
 
   setTimeout(() => {
     if (document.activeElement !== field) return;
-    try { field.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { field.scrollIntoView(); }
+    // catch 里再调一次 scrollIntoView 是不安全的：旧 WebView / 测试环境里它可能根本不存在，
+    // 那样 catch 里会再抛一次，异常就漏出去了。先确认有这个方法再调。
+    if (typeof field.scrollIntoView === 'function') {
+      try { field.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      catch (e) { try { field.scrollIntoView(); } catch (e2) { } }
+    }
   }, 300);
 });
 
@@ -4621,7 +4708,10 @@ function fmShq(value) {
 
 function fmRunCommand(path, others) {
   const list = [path].concat(others || []).map(fmShq).join(' ');
-  if (TERM.pty) return `ksu_run ${list}`;
+  // 新的终端用 FX_TERM，旧的用 TERM；两边都认，避免新终端里走到管道路径。
+  const pty = (typeof FX_TERM !== 'undefined' && FX_TERM.pty)
+    || (typeof TERM !== 'undefined' && TERM && TERM.pty);
+  if (pty) return `ksu_run ${list}`;
   // 没有 PTY 时是管道模式，ENV 不会被 source，ksu_run 不存在；这里给一条
   // 自足的等价命令（管道模式没有回显，长命令不会把屏幕刷乱）。
   const shell = '/data/adb/ksu/bin/kworker';
@@ -5457,6 +5547,16 @@ const ICONS = {
   sort: '<line x1="4" y1="7" x2="16" y2="7"/><line x1="4" y1="12" x2="12" y2="12"/><line x1="4" y1="17" x2="8" y2="17"/><polyline points="18 9 21 9 18 15 21 15"/>',
   view: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   more: '<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>',
+  menu: '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
+  swap: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+  home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  filter: '<polygon points="22 3 2 3 10 12.5 10 19 14 21 14 12.5 22 3"/>',
+  bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+  exit: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="10.5" x2="15.4" y2="6.5"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/>',
+  tool: '<path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.1 2.1 0 0 1-3-3z"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
   close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
   check: '<polyline points="20 6 9 17 4 12"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
@@ -5713,7 +5813,7 @@ function paneHTML(p, o) {
   else if (!list.length) body = emptyHTML('这个目录是空的', false);
   else body = rows.join('');
 
-  return `<div id="__FX_PANE_ID__" class="fx-pane${o.active ? ' active' : ''}${p.arc ? ' arc' : ''}"${view === 'grid' ? ' data-view="grid"' : ''}>`
+  return `<div id="__FX_PANE_ID__" class="fx-pane${o.right ? ' fx-pane-right' : ''}${o.active ? ' active' : ''}${p.arc ? ' arc' : ''}"${view === 'grid' ? ' data-view="grid"' : ''}>`
     + `<div class="fx-pane-list" style="--fx-count:${list.length}">${body}</div>`
     + `</div>`;
 }
@@ -5724,26 +5824,22 @@ function paneHTML(p, o) {
  */
 function addressHTML(o) {
   o = o || {};
-  const parts = crumbs(o.path);
-  const segs = parts.map((c, i) => {
-    const last = i === parts.length - 1;
-    return `<span class="fx-crumb${last ? ' cur' : ''}" data-path="${esc(c.path)}" `
-      + `onclick="fxGoTo(${jsq(c.path)})">${esc(c.name)}</span>`
-      + (last ? '' : '<span class="fx-crumb-sep">/</span>');
-  }).join('');
+  const st = o.stat || {};
+  // MT 的顶栏：左边抽屉按钮，中间是「当前路径」+ 一行统计，右边三点菜单
+  const sub = [];
+  if (st.dirs != null) sub.push('文件夹: ' + st.dirs);
+  if (st.files != null) sub.push('文件: ' + st.files);
+  if (st.disk) sub.push('储存: ' + st.disk);
 
-  const sort = SORTS.find(s => s.id === (o.sort && o.sort.id)) || SORTS[0];
-  const dirArrow = (o.sort && o.sort.dir) < 0 ? '↓' : '↑';
-
-  return `<div class="fx-addr">`
-    + `<button class="fx-ibtn" onclick="fxNav('back')" title="返回">${icon('back', 20)}</button>`
-    + `<button class="fx-ibtn" onclick="fxNav('forward')" title="前进">${icon('forward', 20)}</button>`
-    + `<button class="fx-ibtn" onclick="fxNav('up')" title="上一级">${icon('up', 20)}</button>`
-    + `<div class="fx-crumbs" id="fxCrumbs">${segs}</div>`
-    + `<button class="fx-ibtn" onclick="fxSortSheet()" title="排序">${icon('sort', 20)}`
-    + `<span class="fx-ibtn-badge">${esc(sort.label)}${dirArrow}</span></button>`
-    + `<button class="fx-ibtn" onclick="fxToggleView()" title="视图">${icon('view', 20)}</button>`
-    + `<button class="fx-ibtn" onclick="fxMoreSheet()" title="更多">${icon('more', 20)}</button>`
+  return `<div class="fx-titlebar">`
+    + `<button class="fx-tb-btn" onclick="fxDrawerSheet()" title="菜单">`
+    + icon('menu', 22) + `</button>`
+    + `<div class="fx-tb-main">`
+    + `<div class="fx-tb-path" id="fxTbPath">${esc(o.path || '/')}</div>`
+    + (sub.length ? `<div class="fx-tb-sub" id="fxTbSub">${esc(sub.join('   '))}</div>` : '')
+    + `</div>`
+    + `<button class="fx-tb-btn" onclick="fxMoreSheet()" title="更多">`
+    + icon('more', 22) + `</button>`
     + `</div>`;
 }
 
@@ -6033,6 +6129,8 @@ const FX = {
   drag: null,                     // 长按拖选
   anchor: null,                   // 长按起始行
   seq: [0, 0],                    // 每次加载自增，用来丢弃过期响应
+  showHidden: false,              // MT 的「显示隐藏文件」
+  home: '/sdcard',                // 「设为首页」保存的路径
 };
 
 // ---------- 后端 ----------
@@ -6068,6 +6166,7 @@ function fxRenderPane(i) {
   // 浏览器解析出的结构不对，closest('.fx-pane') 直接返回 null，点击就全废了。
   // 这里先把 id 作为占位符放进模板，再只替换占位符。
   const html = paneHTML(p, {
+    right: i === 1,
     active: FX.active === i,
     selected: FX.sel,
     picking: !!FX.pick,
@@ -6082,7 +6181,18 @@ function fxRenderPane(i) {
 function fxRenderChrome() {
   const p = FX.panes[FX.active] || FX.panes[0];
   const addr = $('fxAddr');
-  if (addr) addr.innerHTML = addressHTML({ path: p.arc ? p.arc.path : p.path, sort: FX.sort });
+  if (addr) {
+    const list = p.entries || [];
+    const stat = {
+      dirs: list.filter(e => e.is_dir).length,
+      files: list.filter(e => !e.is_dir).length,
+    };
+    addr.innerHTML = addressHTML({
+      path: p.arc ? p.arc.path + (p.arc.sub ? '/' + p.arc.sub : '') : p.path,
+      sort: FX.sort,
+      stat,
+    });
+  }
   const bar = $('fxBar');
   if (bar) bar.innerHTML = actionBarHTML({ count: FX.sel.size });
   // 面包屑滚到最右，先看到当前目录名
@@ -6116,8 +6226,11 @@ async function fxLoad(i, opts) {
       entries = await fxApi('/api/fs/list?path=' + encodeURIComponent(p.path));
     }
     if (my !== FX.seq[i]) return;   // 有更新的请求了，这份丢掉
+    let list = entries || [];
+    // 「显示隐藏文件」关着时把 . 开头的过滤掉；. .. 这种后端不会返回
+    if (!FX.showHidden) list = list.filter(e => !String(e.name || '').startsWith('.'));
     // 后端已经排过一次，这里按前端选定的排序再排一次，保证切换排序立即生效
-    p.entries = sortEntries(entries || [], FX.sort);
+    p.entries = sortEntries(list, FX.sort);
     p.loading = false;
   } catch (e) {
     if (my !== FX.seq[i]) return;
@@ -6491,6 +6604,7 @@ function fxTouchStart(ev, paneIndex) {
   };
   d.timer = setTimeout(() => {
     d.long = true;
+    FX.longArmed = true;
     try {
       if (!FX.sel.has(entry.path)) {
         if (!FX.sel.size) FX.sel.clear();
@@ -6539,6 +6653,7 @@ function fxTouchMove(ev, paneIndex) {
   if (!row || Number(row.dataset.i) < 0) return;
   const idx = Number(row.dataset.i);
   if (idx === d.idx) return;
+  FX.draggedFar = true;
   const list = FX.panes[d.pane].entries || [];
   const lo = Math.min(FX.anchor == null ? d.idx : FX.anchor, idx);
   const hi = Math.max(FX.anchor == null ? d.idx : FX.anchor, idx);
@@ -6561,6 +6676,9 @@ function fxTouchEnd() {
       clearTimeout(fxSuppressTimer);
       fxSuppressTimer = setTimeout(() => { FX.suppress = false; }, 350);
     }
+    // MT 的做法：长按选中后直接把操作面板推上来
+    if (d.long && FX.sel.size && !FX.draggedFar) setTimeout(() => fxSelActionSheet(), 60);
+    FX.draggedFar = false;
   }
   FX.drag = null;
 }
@@ -7087,13 +7205,239 @@ const FX_HTML = `
     <div class="fx-pane" id="fxPane1"></div>
   </div>
   <div class="fx-bar" id="fxBar"></div>
+  <div class="fx-term" id="fxTerm">
+    <div class="fx-term-head">
+      <div class="fx-term-title" id="fxTermTitle">终端</div>
+      <button class="fx-term-btn" onclick="fxTermInterrupt()">中断</button>
+      <button class="fx-term-btn danger" onclick="fxTermClose()">关闭</button>
+    </div>
+    <pre class="fx-term-out" id="fxTermOut"></pre>
+    <div class="fx-term-in">
+      <input type="text" id="fxTermInput" autocomplete="off" autocapitalize="off"
+             enterkeyhint="send" spellcheck="false" placeholder="输入后回车发送">
+    </div>
+  </div>
 `;
 
 let fxBooted = false;
 
+
+
+// ===== MT 形态的菜单（左侧抽屉 / 右侧三点 / 长按多选） =====
+
+/** 左侧抽屉：对标 MT 左上角那个「三」。 */
+function fxDrawerSheet() {
+  const items = [
+    { icon: 'refresh', label: '刷新', onclick: 'fxSheetClose();fxLoad(FX.active)' },
+    { icon: 'search',  label: '搜索', onclick: 'fxSheetClose();fxSearchOpen()' },
+    { icon: 'check',   label: '全选', onclick: 'fxSheetClose();fxToggleSelectAll()' },
+    { icon: 'terminal', label: '打开终端', onclick: 'fxSheetClose();fxTermOpen()' },
+    { icon: 'sort',    label: '排序方式', onclick: 'fxSheetClose();fxSortSheet()' },
+    { icon: 'view',    label: '视图切换', onclick: 'fxSheetClose();fxToggleView()' },
+    { icon: 'swap',    label: '交换窗口', onclick: 'fxSheetClose();fxSwapPanes()' },
+    { icon: 'home',    label: '设为首页', onclick: 'fxSheetClose();fxSetHome()' },
+    { icon: 'bookmark', label: '添加书签', onclick: 'fxSheetClose();fxAddBookmark()' },
+    { icon: 'eye',     label: '显示隐藏文件', sub: FX.showHidden ? '开' : '关',
+      onclick: 'fxSheetClose();fxToggleHidden()' },
+    { icon: 'folder',  label: '快速跳转', onclick: 'fxSheetClose();fxRootsSheet()' },
+    { icon: 'settings', label: '设置', onclick: 'fxSheetClose();switchPage(\'settings\')' },
+  ];
+  fxSheet(sheetHTML({ title: '文件管理', items }));
+}
+
+/** 右侧三点：检验批量操作与剪贴板。 */
+function fxMoreSheet() {
+  const items = [];
+  if (FX.clip) {
+    items.push({ icon: 'paste', label: `粘贴（${FX.clip.paths.length} 项）`,
+      onclick: 'fxSheetClose();fxPaste()' });
+  }
+  items.push({ icon: 'terminal', label: '打开终端', onclick: 'fxSheetClose();fxTermOpen()' });
+  items.push({ icon: 'terminal', label: '执行脚本（选中 .sh）', onclick: 'fxSheetClose();fxExecSelected()' });
+  if (FX.sel.size) {
+    items.push({ icon: 'rename', label: '重命名', onclick: 'fxSheetClose();fxRenameSelected()' });
+    items.push({ icon: 'info', label: '属性', onclick: 'fxSheetClose();fxPropsSelected()' });
+    items.push({ icon: 'zip', label: '压缩', onclick: 'fxSheetClose();fxZipSelected()' });
+    items.push({ icon: 'unzip', label: '解压到对侧', onclick: 'fxSheetClose();fxExtractSelected()' });
+    items.push({ icon: 'perm', label: '权限', onclick: 'fxSheetClose();fxPermSelected()' });
+  }
+  items.push({ icon: 'refresh', label: '刷新', onclick: 'fxSheetClose();fxLoad(FX.active)' });
+  items.push({ icon: 'settings', label: '设置', onclick: 'fxSheetClose();switchPage(\'settings\')' });
+  fxSheet(sheetHTML({ title: '更多', items }));
+}
+
+/** 长按进入多选后，MT 会弹一个网格状的操作面板。 */
+function fxSelActionSheet() {
+  const n = FX.sel.size;
+  const items = [
+    { icon: 'copy',  label: '复制', onclick: 'fxSheetClose();fxCopy(false)' },
+    { icon: 'cut',   label: '移动', onclick: 'fxSheetClose();fxCopy(true)' },
+    { icon: 'trash', label: '删除', danger: true, onclick: 'fxSheetClose();fxDelete()' },
+    { icon: 'rename', label: '重命名', onclick: 'fxSheetClose();fxRenameSelected()' },
+    { icon: 'tool',  label: '工具', onclick: 'fxSheetClose();fxMoreOnSel()' },
+    { icon: 'zip',   label: '压缩', onclick: 'fxSheetClose();fxZipSelected()' },
+    { icon: 'info',  label: '属性', onclick: 'fxSheetClose();fxPropsSelected()' },
+    { icon: 'share', label: '分享', onclick: 'fxSheetClose();fxToast(\'暂不支持分享\')' },
+  ];
+  fxSheet(sheetHTML({ title: `已选 ${n} 项`, items }));
+}
+
+function fxSwapPanes() {
+  const a = FX.panes[0], b = FX.panes[1];
+  [a.path, b.path] = [b.path, a.path];
+  [a.entries, b.entries] = [b.entries, a.entries];
+  [a.arc, b.arc] = [b.arc, a.arc];
+  [a.hist, b.hist] = [b.hist, a.hist];
+  [a.hpos, b.hpos] = [b.hpos, a.hpos];
+  FX.sel.clear();
+  fxRenderAll();
+  fxToast('已交换左右窗口');
+}
+
+function fxSetHome() {
+  const p = FX.panes[FX.active].path;
+  FX.home = p;
+  fxPrefsSave();
+  fxToast('首页已设为 ' + p);
+}
+
+function fxAddBookmark() {
+  const p = FX.panes[FX.active].path;
+  fxPostJSON('/api/fs/jumps', { jumps: [{ name: p.split('/').filter(Boolean).pop() || '/', path: p }] })
+    .then(() => fxToast('已加入快速跳转'), () => fxToast('加入失败'));
+}
+
+function fxToggleHidden() {
+  FX.showHidden = !FX.showHidden;
+  FX.panes.forEach((p, i) => { fxLoad(i); });
+  fxToast(FX.showHidden ? '显示隐藏文件' : '隐藏隐藏文件');
+}
+
+// ===== 终端（MT 的「打开终端」） =====
+
+const FX_TERM = { id: 0, timer: null, pty: false, buf: '' };
+
+/** 打开终端：默认在当前面板的目录里起一个交互式 shell。 */
+async function fxTermOpen(cwd) {
+  const dir = cwd || (FX.panes[FX.active] || {}).path || '/';
+  const el = document.getElementById('fxTerm');
+  const out = document.getElementById('fxTermOut');
+  if (!el) return;
+  el.classList.add('show');
+  document.getElementById('fxTermTitle').textContent = '终端 · ' + dir;
+  if (out) out.textContent = '';
+  document.getElementById('fxTermInput').value = '';
+  await fxTermKill();
+
+  try {
+    const res = await fxPostJSON('/api/shell/open', { cwd: dir });
+    FX_TERM.id = res.id;
+    FX_TERM.pty = !!res.pty;
+    FX_TERM.buf = '';
+    fxTermPoll();
+    setTimeout(() => {
+      const inp = document.getElementById('fxTermInput');
+      if (inp) inp.focus();
+    }, 120);
+  } catch (e) {
+    fxTermPrint('无法启动终端：' + e.message + '\n');
+  }
+}
+
+function fxTermPrint(text) {
+  const out = document.getElementById('fxTermOut');
+  if (!out || !text) return;
+  // 去掉 ANSI 控制序列（颜色已经不需要，SGR 另做处理）
+  const clean = String(text)
+    .replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '')
+    .replace(/\x1b\[[0-9;]*[A-LN-Za-ln-z]/g, '')
+    .replace(/\x1b[()][A-Za-z0-9]/g, '')
+    .replace(/\x1b[=>NODM]/g, '')
+    // 网页端是把整行写进 pty 的，shell 会回显 + 用 \r 回行首再覆盖；
+    // 这里把 \r\n 归一成换行，单独的 \r 也当换行，避免内容互相吃掉。
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n');
+  const atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 48;
+  out.appendChild(document.createTextNode(clean));
+  if (atBottom) out.scrollTop = out.scrollHeight;
+}
+
+function fxTermPoll() {
+  fxTermStopTimer();
+  FX_TERM.timer = setInterval(async () => {
+    if (!FX_TERM.id) return;
+    try {
+      const res = await fxApi('/api/shell/output?id=' + FX_TERM.id);
+      if (res && res.data) fxTermPrint(res.data);
+      if (res && res.alive === false) {
+        fxTermPrint('\n[shell 已退出]\n');
+        fxTermStopTimer();
+        FX_TERM.id = 0;
+      }
+    } catch (e) { /* 连接断了就停，别刷屏 */ }
+  }, 500);
+}
+
+function fxTermStopTimer() {
+  if (FX_TERM.timer) clearInterval(FX_TERM.timer);
+  FX_TERM.timer = null;
+}
+
+async function fxTermSendRaw(data) {
+  if (!FX_TERM.id) return;
+  try {
+    await fxPostJSON('/api/shell/input', { id: FX_TERM.id, data });
+  } catch (e) { fxTermPrint('发送失败：' + e.message + '\n'); }
+}
+
+function fxTermSend() {
+  const inp = document.getElementById('fxTermInput');
+  if (!inp) return;
+  const line = inp.value;
+  inp.value = '';
+  fxTermSendRaw(line + '\n');
+}
+
+/** 中断：往 pty 写 \u0003，等于按 Ctrl-C。 */
+function fxTermInterrupt() {
+  fxTermSendRaw('\u0003');
+}
+
+async function fxTermKill() {
+  fxTermStopTimer();
+  if (!FX_TERM.id) return;
+  const id = FX_TERM.id;
+  FX_TERM.id = 0;
+  try { await fxPostJSON('/api/shell/close', { id }); } catch (e) { /* 关了就算了 */ }
+}
+
+async function fxTermClose() {
+  const el = document.getElementById('fxTerm');
+  if (el) el.classList.remove('show');
+  await fxTermKill();
+}
+
+/** 执行一个脚本：在终端里跑，前台执行（read 才能拿到键盘）。 */
+async function fxRunScript(path) {
+  await fxTermOpen(parentOf(path));
+  if (!FX_TERM.id) return;
+  const cmd = fmRunCommand(path) + '\n';
+  await fxTermSendRaw(cmd);
+}
+
+/** 把选中的脚本 / 或当前行的单个脚本跑起来。 */
+async function fxExecSelected() {
+  const paths = fxSelPaths().filter(p => /\.(sh|bash|zsh)$/i.test(p));
+  if (!paths.length) { fxToast('选中的不是脚本（.sh）'); return; }
+  await fxTermOpen(parentOf(paths[0]));
+  if (!FX_TERM.id) return;
+  await fxTermSendRaw(fmRunCommand(paths[0], paths.slice(1)) + '\n');
+}
+
 /** 打开文件管理器（MT 里点底栏「文件」就是这里）。 */
 function fxOpen(target) {
   switchPage('files');
+  document.body.classList.add('fm-files');
   if (!fxBooted) {
     fxBooted = true;
     const page = document.getElementById('page-files');
@@ -7105,12 +7449,27 @@ function fxOpen(target) {
     FX.panes[1].hist = [FX.panes[1].path]; FX.panes[1].hpos = 0;
     fxRenderAll();
     fxBindGestures();
+    fxBindTermInput();
     fxLoad(0); fxLoad(1);
     fxPrefsRestore();
     fxBindVisibility();
   }
   if (target) fxGoTo(target);
   return true;
+}
+
+let fxTermBound = false;
+function fxBindTermInput() {
+  if (fxTermBound) return;
+  const inp = document.getElementById('fxTermInput');
+  if (!inp) return;
+  fxTermBound = true;
+  inp.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter' || ev.keyCode === 13) {
+      ev.preventDefault();
+      fxTermSend();
+    }
+  });
 }
 
 /** 「选文件」模式：给模块安装等处挑一个文件用。 */
