@@ -879,10 +879,11 @@ body.modal-open { overflow: hidden; }
 @keyframes fxFade { from { opacity: 0; } to { opacity: 1; } }
 .fx-sheet {
   /* 右上角三点菜单：贴着右上角弹出，不是左侧抽屉 */
-  position: absolute;
+  position: fixed;
   top: calc(8px + var(--safe-top));
   right: 8px;
   width: min(58vw, 260px);
+  max-width: calc(100vw - 16px);
   background: #2b2b2d;
   background: var(--fx-sheet-bg);
   border-radius: 14px;
@@ -1354,6 +1355,7 @@ body.fm-files .fx-titlebar { padding-left: 4px; padding-right: 4px; }
 body.fm-files .fx-bar { padding-left: 0; padding-right: 0; }
 
 /* 所有者选择：MT 是一列单选项，底部固定取消/确定 */
+.fx-pick-search { margin-bottom: 10px; }
 .fx-owner-list { max-height: 52vh; overflow-y: auto; margin: -4px 0; }
 .fx-owner-row {
   display: flex; align-items: center; gap: 12px;
@@ -5261,6 +5263,7 @@ loadSettings();
 // 全部走 currentColor，跟着主题变量走，不写死颜色。
 const ICONS = {
   storage: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><circle cx="7" cy="7.5" r="1"/><circle cx="7" cy="16.5" r="1"/>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><polyline points="21 15 16 10 5 20"/>',
@@ -6241,11 +6244,19 @@ function fxBindGestures() {
   });
 
   root.addEventListener('contextmenu', ev => {
-    // 只吞掉系统菜单，绝不在这里再开一个操作面板。
-    // 之前这里会同时弹 fxItemSheet，而触摸长按又会弹 fxSelActionSheet，
-    // 手指一长按就冒出「两个菜单」——这就是那个 bug。
-    // 长按统一交给 fxTouchStart 的计时器处理（选中 + 单个操作面板）。
+    // 右键/长按的「单项菜单」。触摸长按时计时器也会弹多选面板，
+    // 由 fxSheet 里的 800ms 去重保证最终只会出现一个面板。
     ev.preventDefault();
+    const tgt = ev && ev.target;
+    const i = paneOf(tgt);
+    if (i < 0) return;
+    const row = tgt.closest ? tgt.closest('.fx-row, .fx-cell') : null;
+    if (!row) return;
+    const entry = fxRowEntry(i, row);
+    if (!entry) return;
+    FX.active = i;
+    if (!FX.sel.has(entry.path)) { FX.sel.clear(); FX.sel.add(entry.path); fxRenderAll(); }
+    fxItemSheet(entry, i);
   });
 
   root.addEventListener('touchstart', ev => {
@@ -6439,6 +6450,22 @@ function fxAct(kind) {
   }
 }
 
+/** 单项操作菜单（右键 / 长按单个文件时）。 */
+function fxItemSheet(entry, paneIndex) {
+  const isDir = !!entry.is_dir;
+  const arrow = fxDirArrow();
+  const items = [
+    { icon: 'open', label: isDir ? '打开' : '用默认方式打开', onclick: 'fxSheetClose();fxOpenDefault()' },
+    { icon: 'tool', label: '打开方式…', onclick: 'fxSheetClose();fxOpenWithSelected()' },
+    { icon: 'copy', label: '复制' + arrow + '对侧', onclick: 'fxSheetClose();fxTransferToOther(false)' },
+    { icon: 'cut',  label: '移动' + arrow + '对侧', onclick: 'fxSheetClose();fxTransferToOther(true)' },
+    { icon: 'rename', label: '重命名', onclick: 'fxSheetClose();fxRenameSelected()' },
+    { icon: 'info', label: '属性', onclick: 'fxSheetClose();fxPropsSelected()' },
+    { icon: 'trash', label: '删除', danger: true, onclick: 'fxSheetClose();fxDelete()' },
+  ];
+  fxSheet(sheetHTML({ title: entry.name, items }));
+}
+
 function fxMoreOnSel() {
   const items = [
     { icon: 'rename', label: '重命名', onclick: 'fxSheetClose();fxRenameSelected()' },
@@ -6536,7 +6563,15 @@ async function fxBatchInstall() {
 
 // ---------- 面板容器 ----------
 
+let fxSheetStamp = 0;
 function fxSheet(html) {
+  const host0 = document.getElementById('fxSheetHost');
+  const now = Date.now();
+  // 去重：触摸长按会走「计时器 → fxSelActionSheet」，同一时刻系统还可能补一个
+  // contextmenu → fxItemSheet，两个面板就会叠在一起（用户说的「长按出现两个」）。
+  // 这里 800ms 内只允许开一个面板，第二次直接忽略。
+  if (now - fxSheetStamp < 800 && host0 && host0.innerHTML) return;
+  fxSheetStamp = now;
   const old = document.getElementById('fxSheetHost');
   if (old) old.innerHTML = '';
   const host = old || document.body;
@@ -6623,6 +6658,7 @@ async function fxPropsSelected() {
         + `<div class="fx-dlg-foot" style="justify-content:flex-start;margin-top:12px;">`
         + `<button class="fx-dlg-btn" onclick="fxModalClose();fxPermSelected()">改权限</button>`
         + `<button class="fx-dlg-btn" onclick="fxModalClose();fxOwnerSelected()">改所有者</button>`
+        + `<button class="fx-dlg-btn" onclick="fxModalClose();fxGroupSelected()">改用户组</button>`
         + `<button class="fx-dlg-btn" onclick="fxModalClose();fxMtimeSelected()">改时间</button>`
         + `</div>`,
       buttons: [{ label: '关闭', value: true, primary: true }],
@@ -6667,7 +6703,7 @@ function fxPropsBody(p) {
 
   rows.push(['权限', esc(p.mode_text) + `(${(p.perm || 0).toString(8)})`, 'fxModalClose();fxPermSelected()']);
   rows.push(['所有者', esc(p.user_name), 'fxModalClose();fxOwnerSelected()']);
-  rows.push(['用户组', esc(p.group_name), 'fxModalClose();fxOwnerSelected()']);
+  rows.push(['用户组', esc(p.group_name), 'fxModalClose();fxGroupSelected()']);
 
   // 附加信息只在有值时才出现，避免一堆「—」占位
   if (p.apk) {
@@ -6998,48 +7034,82 @@ async function fxExtractSelected() {
   } catch (e) { fxToast('解压失败：' + e.message); }
 }
 
-/** MT 的所有者是「一列单选项 + 底部取消/确定」，这里照做。
+/** 所有者 / 用户组选择器：一列单选项 + 搜索栏 + 底部取消/确定。
  *
- *  之前有个坑：从属性页点「所有者」时，属性弹窗还开着，新弹窗叠上去，
- *  把属性弹窗的取消/确定挡住了，看起来「没有按钮」。现在开新弹窗前先关旧的。 */
-async function fxOwnerSelected() {
+ *  之前的问题：
+ *   - 没有搜索栏，应用多的时候要一直滚；
+ *   - 用户列表按 uid 升序，系统账号（0~9999）全排在前面，应用（10000+）在后面，
+ *     不滚到底就以为「只显示系统的」；而且没把应用名显示出来。
+ *  现在：应用排前面、主标题显示应用名、搜索支持名称/包名/UID。 */
+async function fxOwnerSelected(kind) { return fxActorPicker(kind || 'user'); }
+async function fxGroupSelected() { return fxActorPicker('group'); }
+
+async function fxActorPicker(kind) {
+  const isGroup = kind === 'group';
   const paths = fxSelPaths();
   if (!paths.length) { fxToast('先选中文件'); return; }
   const many = paths.length > 1;
   const p = many ? null : FM_PROPS;
 
-  let users = [];
-  try { users = await fxApi('/api/fs/users') || []; }
-  catch (e) { fxToast('读取用户列表失败：' + e.message); return; }
-  if (!users.length) { fxToast('读不到用户列表'); return; }
+  let list = [];
+  try { list = await fxApi(isGroup ? '/api/fs/groups' : '/api/fs/users') || []; }
+  catch (e) { fxToast('读取' + (isGroup ? '用户组' : '用户') + '列表失败：' + e.message); return; }
+  if (!list.length) { fxToast('读不到' + (isGroup ? '用户组' : '用户') + '列表'); return; }
 
-  const cur = p ? p.uid : null;
-  // 单列单选，和截图一致：手机图标 + 名字 (uid) + 右侧单选
-  const rows = users.map((u, i) =>
-    `<label class="fx-owner-row">
-      <span class="fx-owner-ico">${icon('phone', 20)}</span>
+  // 应用（uid>=10000）排前面，系统账号排后面；组按 id 排
+  list = list.slice().sort((a, b) => {
+    if (!isGroup) {
+      const A = a.id >= 10000 ? 0 : 1, B = b.id >= 10000 ? 0 : 1;
+      if (A !== B) return A - B;
+    }
+    return a.id - b.id;
+  });
+
+  const cur = p ? (isGroup ? p.gid : p.uid) : null;
+  const rows = list.map(u => {
+    const name = u.label || u.name || ('uid ' + u.id);
+    const meta = isGroup
+      ? ('gid ' + u.id + (u.label ? ' · ' + u.name : ''))
+      : ('uid ' + u.id + ' · ' + (u.id < 10000 ? '系统' : '应用'));
+    const q = ((name || '') + ' ' + (u.name || '') + ' ' + u.id).toLowerCase();
+    return `<label class="fx-owner-row" data-q="${esc(q)}">
+      <span class="fx-owner-ico">${icon(isGroup ? 'users' : 'phone', 20)}</span>
       <span class="fx-owner-main">
-        <span class="fx-owner-name">${esc(u.name)} (${u.id})</span>
-        <span class="fx-owner-sub">${u.id < 10000 ? '系统' : '应用'}</span>
+        <span class="fx-owner-name">${esc(name)}</span>
+        <span class="fx-owner-sub">${esc(meta)}</span>
       </span>
-      <input type="radio" name="fxOwnerPick" value="${u.id}"${u.id === cur ? ' checked' : ''}>
-    </label>`).join('');
+      <input type="radio" name="fxActorPick" value="${u.id}"${u.id === cur ? ' checked' : ''}>
+    </label>`;
+  }).join('');
 
-  // 注意：先把旧的属性弹窗关掉，否则新弹窗会被压在下面、按钮看不见
+  // 先把旧的属性弹窗关掉，否则新弹窗被压在下面、按钮看不见
   fxModalClose();
 
   fxModal({
-    title: '所有者',
-    body: `<div class="fx-owner-list" id="fxOwnerList">${rows}</div>`,
+    title: isGroup ? '用户组' : '所有者',
+    body: `<div class="fx-pick-search"><input class="fx-dlg-input" type="text" id="fxActorSearch" `
+      + `placeholder="搜索${isGroup ? '用户组' : '名称 / 包名 / UID'}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`
+      + `<div class="fx-owner-list" id="fxActorList">${rows}</div>`,
     buttons: [
       { label: '取消', value: null },
       { label: '确定', value: 'ok', primary: true },
     ],
+    onOpen: root => {
+      const inp = root.querySelector('#fxActorSearch');
+      if (!inp) return;
+      inp.addEventListener('input', () => {
+        const q = inp.value.trim().toLowerCase();
+        root.querySelectorAll('#fxActorList .fx-owner-row').forEach(row => {
+          row.style.display = (!q || (row.getAttribute('data-q') || '').includes(q)) ? '' : 'none';
+        });
+      });
+    },
   }).then(v => {
     if (v !== 'ok') return;
-    const picked = document.querySelector('input[name=fxOwnerPick]:checked');
-    if (!picked) { fxToast('没有选择所有者'); return; }
-    applyOwner(paths, Number(picked.value), undefined);
+    const picked = document.querySelector('input[name=fxActorPick]:checked');
+    if (!picked) { fxToast('没有选择'); return; }
+    const id = Number(picked.value);
+    applyOwner(paths, isGroup ? undefined : id, isGroup ? id : undefined);
   });
 }
 
@@ -7235,6 +7305,8 @@ function fxDrawerSheet() {
     { icon: 'check',    label: '全选',     onclick: 'fxSheetClose();fxToggleSelectAll()' },
     { icon: 'filter',   label: '过滤',     onclick: 'fxSheetClose();fxFilterSheet()' },
     { icon: 'sort',     label: '排序方式', onclick: 'fxSheetClose();fxSortSheet()' },
+    { icon: 'view',     label: FX.panes[FX.active].view === 'grid' ? '列表视图' : '图标视图',
+      onclick: 'fxSheetClose();fxToggleView()' },
     { icon: 'terminal', label: '打开终端', onclick: 'fxSheetClose();fxTermOpen()' },
     { icon: 'eye',      label: '隐藏文件',
       sub: FX.showHidden ? '显示中' : '已隐藏', hasSub: true,
@@ -7292,6 +7364,7 @@ function fxMoreSheet() {
     items.push({ icon: 'perm', label: '权限', onclick: 'fxSheetClose();fxPermSelected()' });
   }
   items.push({ icon: 'apps', label: '已安装应用', onclick: 'fxSheetClose();fxAppsOpen()' });
+  items.push({ icon: 'bookmark', label: '快速跳转', onclick: 'fxSheetClose();fxRootsSheet()' });
   items.push({ icon: 'refresh', label: '刷新', onclick: 'fxSheetClose();fxLoad(FX.active)' });
   fxSheet(sheetHTML({ title: '更多', items }));
 }
