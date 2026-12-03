@@ -585,7 +585,11 @@ pub fn uninstall_package(package: &str) -> Result<String> {
     .trim()
     .to_string();
     if !text.contains("Success") {
-        let msg = if text.is_empty() { "卸载失败" } else { text.as_str() };
+        let msg = if text.is_empty() {
+            "卸载失败"
+        } else {
+            text.as_str()
+        };
         anyhow::bail!("{msg}");
     }
     Ok(text)
@@ -762,7 +766,8 @@ Packages:
             size: 1,
             is_base: true,
         }];
-        let target = extraction_targets(dest, "com.x", "../../etc/passwd", "", 0, &evil).expect("evil");
+        let target =
+            extraction_targets(dest, "com.x", "../../etc/passwd", "", 0, &evil).expect("evil");
         let to = match target {
             ExtractionTarget::Apk { to, .. } | ExtractionTarget::Apks { to, .. } => to,
         };

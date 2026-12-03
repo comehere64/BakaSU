@@ -1867,9 +1867,21 @@ fn installed_apps(system: bool) -> Result<Vec<InstalledApp>> {
         }
         // 按应用名拼音排序，跟文件列表一致的口径
         out.sort_by(|a, b| {
-            let pa: String = a.label.as_str().to_pinyin().map(|p| p.map(|x| x.plain()).unwrap_or("")).collect();
-            let pb: String = b.label.as_str().to_pinyin().map(|p| p.map(|x| x.plain()).unwrap_or("")).collect();
-            pa.to_lowercase().cmp(&pb.to_lowercase()).then_with(|| a.package.cmp(&b.package))
+            let pa: String = a
+                .label
+                .as_str()
+                .to_pinyin()
+                .map(|p| p.map(|x| x.plain()).unwrap_or(""))
+                .collect();
+            let pb: String = b
+                .label
+                .as_str()
+                .to_pinyin()
+                .map(|p| p.map(|x| x.plain()).unwrap_or(""))
+                .collect();
+            pa.to_lowercase()
+                .cmp(&pb.to_lowercase())
+                .then_with(|| a.package.cmp(&b.package))
         });
     }
     #[cfg(not(target_os = "android"))]
