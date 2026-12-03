@@ -6570,6 +6570,16 @@ function fxOnRowClick(ev, paneIndex) {
   if (entry.is_dir) { fxGoTo(entry.path, paneIndex); return; }
   if (p.arc) { fxOpenArchiveItem(paneIndex, entry); return; }
   if (isArchive(entry)) { fxArcOpen(paneIndex, entry.path); return; }
+
+  // MT 的默认行为：按类型直接打开；文本类直接进编辑器，图片视频直接预览
+  const nm = entry.name || '';
+  if (/\.(txt|log|md|json|xml|conf|cfg|ini|prop|yml|yaml|sh|rc|toml)$/i.test(nm)) {
+    fxEditFile(entry.path); return;
+  }
+  if (/\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i.test(nm)) { fxPreview(entry.path, 'image'); return; }
+  if (/\.(mp4|m4v|webm|mov|3gp|mkv)$/i.test(nm)) { fxPreview(entry.path, 'video'); return; }
+  if (/\.(mp3|wav|flac|m4a|ogg|aac|opus)$/i.test(nm)) { fxPreview(entry.path, 'audio'); return; }
+  if (/\.apk$/i.test(nm)) { fxApkInfo(entry.path); return; }
   fxOpenFile(entry, paneIndex);
 }
 
@@ -6699,7 +6709,8 @@ function fxAct(kind) {
 function fxItemSheet(entry, paneIndex) {
   const isDir = !!entry.is_dir;
   const items = [
-    { icon: 'open', label: isDir ? '打开' : '用默认方式打开', onclick: 'fxSheetClose();' },
+    { icon: 'open', label: isDir ? '打开' : '用默认方式打开', onclick: 'fxSheetClose();fxOpenDefault()' },
+    { icon: 'tool', label: '打开方式…', onclick: 'fxSheetClose();fxOpenWithSelected()' },
     { icon: 'copy', label: '复制', onclick: 'fxSheetClose();fxCopy(false)' },
     { icon: 'cut', label: '剪切', onclick: 'fxSheetClose();fxCopy(true)' },
     { icon: 'rename', label: '重命名', onclick: 'fxSheetClose();fxRenameSelected()' },
@@ -6716,6 +6727,7 @@ function fxMoreOnSel() {
     { icon: 'zip', label: '压缩', onclick: 'fxSheetClose();fxZipSelected()' },
     { icon: 'unzip', label: '解压到对侧', onclick: 'fxSheetClose();fxExtractSelected()' },
     { icon: 'perm', label: '权限', onclick: 'fxSheetClose();fxPermSelected()' },
+    { icon: 'apk', label: '安装 APK', onclick: 'fxSheetClose();fxBatchInstall()' },
     { icon: 'check', label: '全选本目录', onclick: 'fxSheetClose();fxToggleSelectAll()' },
   ];
   if (FX.clip) items.push({ icon: 'paste', label: '粘贴到本目录', onclick: 'fxSheetClose();fxPaste()' });
@@ -6726,6 +6738,37 @@ function fxRenameSelected() {
   if (FX.sel.size !== 1) { fxToast('重命名只能选一项'); return; }
   fxRename(fxSelPaths()[0]);
 }
+
+/** 用默认方式打开当前选中的那一个。 */
+function fxOpenDefault() {
+  const paths = fxSelPaths();
+  if (!paths.length) return;
+  const entry = fxEntryOf(FX.active, paths[0]);
+  if (!entry) return;
+  FX.sel.clear();
+  fxRenderAll();
+  if (entry.is_dir) { fxGoTo(entry.path, FX.active); return; }
+  if (isArchive(entry)) { fxArcOpen(FX.active, entry.path); return; }
+  fxOpenFile(entry, FX.active);
+}
+
+/** 「打开方式…」：只针对单选。 */
+function fxOpenWithSelected() {
+  const paths = fxSelPaths();
+  if (paths.length !== 1) { fxToast('打开方式只能选一项'); return; }
+  const entry = fxEntryOf(FX.active, paths[0]);
+  if (entry) fxOpenWithSheet(entry);
+}
+
+/** 批量安装选中的 apk / apks。 */
+async function fxBatchInstall() {
+  const paths = fxSelPaths().filter(p => /\.(apk|apks)$/i.test(p));
+  if (!paths.length) { fxToast('选中的没有 APK'); return; }
+  if (!(await fxConfirm('安装', `确定安装这 ${paths.length} 个应用？`, '安装'))) return;
+  await fxInstallPaths(paths);
+  fxClearSel();
+}
+
 
 // ---------- 面板容器 ----------
 
@@ -6777,6 +6820,43 @@ async function fxNewFile() {
     await fxPostJSON('/api/fs/write', { path: target, content: '' });
     fxToast('已创建'); fxLoad(FX.active);
   } catch (e) { fxToast('创建失败：' + e.message); }
+}
+
+
+/** 根目录（分区）视图：MT 会把 / 下的分区单独列出来一点直达。 */
+async function fxRootsSheetMT() {
+  let items = [];
+  try {
+    const roots = await fxApi('/api/fs/roots') || [];
+    items = (roots || []).map(r => ({
+      icon: 'folder',
+      label: r.name || r.path,
+      sub: r.path === (r.name || '') ? '' : r.path,
+      onclick: `fxSheetClose();fxGoTo(${jsq(r.path)})`,
+    }));
+  } catch (e) { /* 读不到就用内置的 */ }
+
+  if (!items.length) {
+    ['/sdcard', '/storage/emulated/0', '/data/adb', '/data/adb/modules',
+     '/system', '/vendor', '/product', '/mnt', '/'].forEach(p => {
+      items.push({ icon: 'folder', label: p, onclick: `fxSheetClose();fxGoTo(${jsq(p)})` });
+    });
+  }
+  items.push({ icon: 'home', label: '主存储（/sdcard）', onclick: `fxSheetClose();fxGoTo('/sdcard')` });
+  fxSheet(sheetHTML({ title: '根目录', items }));
+}
+
+/** 回收站：MT 删文件先丢回收站。后端没有这套，这里做成提示 + 直接删除的确认。 */
+function fxTrashSheet() {
+  fxSheet(sheetHTML({
+    title: '回收站',
+    items: [
+      { icon: 'info', label: '当前为直接删除模式',
+        sub: '后端不支持回收站',
+        onclick: 'fxSheetClose();fxToast(\'删除操作不可恢复，请谨慎\')' },
+      { icon: 'trash', label: '清空选择并返回', danger: true, onclick: 'fxSheetClose();fxClearSel()' },
+    ],
+  }));
 }
 
 function fxMoreSheet() {
@@ -7239,7 +7319,8 @@ function fxDrawerSheet() {
     { icon: 'bookmark', label: '添加书签', onclick: 'fxSheetClose();fxAddBookmark()' },
     { icon: 'eye',     label: '显示隐藏文件', sub: FX.showHidden ? '开' : '关',
       onclick: 'fxSheetClose();fxToggleHidden()' },
-    { icon: 'folder',  label: '快速跳转', onclick: 'fxSheetClose();fxRootsSheet()' },
+    { icon: 'folder',  label: '根目录', onclick: 'fxSheetClose();fxRootsSheetMT()' },
+    { icon: 'trash',   label: '回收站', onclick: 'fxSheetClose();fxTrashSheet()' },
     { icon: 'settings', label: '设置', onclick: 'fxSheetClose();switchPage(\'settings\')' },
   ];
   fxSheet(sheetHTML({ title: '文件管理', items }));
@@ -7311,6 +7392,110 @@ function fxToggleHidden() {
   FX.showHidden = !FX.showHidden;
   FX.panes.forEach((p, i) => { fxLoad(i); });
   fxToast(FX.showHidden ? '显示隐藏文件' : '隐藏隐藏文件');
+}
+
+
+// ===== MT 的「打开方式」面板 =====
+// MT 里点文件默认按类型打开，长按/单选项里可以强制用别的内建方式打开。
+// 这里只列 WebView 真能做到的：预览、编辑、安装、解压、执行、校验、属性。
+
+function fxOpenWithSheet(entry) {
+  const items = [];
+  const name = entry.name || '';
+  const isText = /\.(txt|log|md|json|xml|conf|cfg|ini|prop|yml|yaml|sh|rc|toml|js|ts|css|html?|java|kt|c|h|cpp|py|go|rs)$/i.test(name);
+  const isImg = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i.test(name);
+  const isVid = /\.(mp4|m4v|webm|mov|3gp|mkv)$/i.test(name);
+  const isAud = /\.(mp3|wav|flac|m4a|ogg|aac|opus)$/i.test(name);
+  const isApk = /\.(apk|apks)$/i.test(name);
+  const isZip = /\.(zip|tar|gz|tgz|xz|bz2|7z|rar|zst)$/i.test(name);
+  const isSh = /\.(sh|bash|zsh)$/i.test(name);
+
+  if (isText) items.push({ icon: 'text', label: '编辑文本', onclick: `fxSheetClose();fxEditFile(${jsq(entry.path)})` });
+  if (isImg) items.push({ icon: 'image', label: '查看图片', onclick: `fxSheetClose();fxPreview(${jsq(entry.path)},'image')` });
+  if (isVid) items.push({ icon: 'video', label: '播放视频', onclick: `fxSheetClose();fxPreview(${jsq(entry.path)},'video')` });
+  if (isAud) items.push({ icon: 'audio', label: '播放音频', onclick: `fxSheetClose();fxPreview(${jsq(entry.path)},'audio')` });
+  if (isZip) items.push({ icon: 'unzip', label: '浏览压缩包', onclick: `fxSheetClose();fxArcOpen(FX.active,${jsq(entry.path)})` });
+  if (isApk) items.push({ icon: 'apk', label: 'APK 信息', onclick: `fxSheetClose();fxApkInfo(${jsq(entry.path)})` });
+  if (isSh) items.push({ icon: 'terminal', label: '执行脚本', onclick: `fxSheetClose();fxRunScript(${jsq(entry.path)})` });
+  items.push({ icon: 'perm', label: '权限', onclick: `fxSheetClose();fxToggle(${jsq(entry.path)});fxPermSelected()` });
+  items.push({ icon: 'info', label: '属性', onclick: `fxSheetClose();fxToggle(${jsq(entry.path)});fxPropsSelected()` });
+
+  fxSheet(sheetHTML({ title: name, items }));
+}
+
+// ===== 文本编辑 =====
+async function fxEditFile(path) {
+  let text = '';
+  try {
+    const res = await fxApi('/api/fs/read?path=' + encodeURIComponent(path));
+    text = typeof res === 'string' ? res : (res && res.content) || '';
+  } catch (e) { fxToast('读取失败：' + e.message); return; }
+
+  fxModal({
+    title: path.split('/').pop(),
+    body: `<textarea class="fx-dlg-input" id="fxEditArea" spellcheck="false"
+      style="min-height:44vh;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:pre;overflow:auto;"
+      >${esc(text)}</textarea>`,
+    buttons: [
+      { label: '取消', value: null },
+      { label: '保存', value: 'ok', primary: true, onClick: () => save() },
+    ],
+  });
+
+  async function save() {
+    const ta = document.getElementById('fxEditArea');
+    if (!ta) return false;
+    try {
+      await fxPostJSON('/api/fs/write', { path, content: ta.value });
+      fxToast('已保存');
+      fxLoad(FX.active);
+      return true;
+    } catch (e) { fxToast('保存失败：' + e.message); return false; }
+  }
+}
+
+// ===== 预览（图片 / 视频 / 音频）=====
+function fxPreview(path, kind) {
+  const src = API_BASE + '/api/fs/raw?path=' + encodeURIComponent(path);
+  let body;
+  if (kind === 'image') body = `<img src="${src}" style="max-width:100%;max-height:64vh;object-fit:contain;" alt="">`;
+  else if (kind === 'video') body = `<video src="${src}" controls playsinline style="max-width:100%;max-height:64vh;"></video>`;
+  else body = `<audio src="${src}" controls style="width:100%;"></audio>`;
+  fxModal({ title: path.split('/').pop(), body, buttons: [{ label: '关闭', value: true, primary: true }] });
+}
+
+// ===== APK 信息 =====
+async function fxApkInfo(path) {
+  fxModal({ title: 'APK 信息', body: '<div class="fx-dlg-text">读取中…</div>', buttons: [{ label: '关闭', value: true }] });
+  try {
+    const a = await fxApi('/api/fs/apkinfo?path=' + encodeURIComponent(path));
+    const row = (k, v) => `<div class="fx-kv"><div class="fx-kv-k">${esc(k)}</div><div class="fx-kv-v">${v}</div></div>`;
+    fxModal({
+      title: 'APK 信息',
+      body: '<div class="fx-attr">'
+        + row('包名', `<span class="fx-mono">${esc(a.package || '—')}</span>`)
+        + (a.label ? row('应用名', esc(a.label)) : '')
+        + row('版本名', esc(a.version_name || '—'))
+        + row('版本号', esc(String(a.version_code || '—')))
+        + row('minSdk / targetSdk', esc((a.min_sdk || '—') + ' / ' + (a.target_sdk || '—')))
+        + row('签名方案', esc(a.schemes || '未签名'))
+        + (a.cert_sha256 ? row('证书 SHA-256', `<span class="fx-mono">${esc(a.cert_sha256)}</span>`) : '')
+        + '</div>',
+      buttons: [
+        { label: '安装', value: 'x', onClick: () => { fxModalClose(); fxInstallPaths([path]); } },
+        { label: '关闭', value: true, primary: true },
+      ],
+    });
+  } catch (e) {
+    fxModal({ title: 'APK 信息', body: `<div class="fx-dlg-text">读取失败：${esc(e.message)}</div>`, buttons: [{ label: '关闭', value: true }] });
+  }
+}
+
+async function fxInstallPaths(paths) {
+  try {
+    for (const p of paths) await fxPostJSON('/api/fs/install', { path: p });
+    fxToast('已提交安装');
+  } catch (e) { fxToast('安装失败：' + e.message); }
 }
 
 // ===== 终端（MT 的「打开终端」） =====
