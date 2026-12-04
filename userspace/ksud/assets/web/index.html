@@ -1390,16 +1390,20 @@ body.fm-files .fx-bar { padding-left: 0; padding-right: 0; }
 .fx-owner-row {
   display: flex; align-items: center; gap: 12px;
   padding: 10px 2px; cursor: pointer;
-  border-bottom: 0.5px solid rgba(255,255,255,0.08);
+  border-bottom: 0.5px solid rgba(0,0,0,0.08);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
 }
 .fx-owner-row:last-child { border-bottom: 0; }
-.fx-owner-ico { flex: 0 0 auto; color: #b9b9be; display: flex; }
+.fx-owner-row:active { background: rgba(0,0,0,0.04); }
+.fx-owner-ico { flex: 0 0 auto; color: #8e8e93; display: flex; align-items: center; justify-content: center; }
+.fx-owner-appicon { width: 24px; height: 24px; border-radius: 6px; object-fit: contain; display: block; }
 .fx-owner-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .fx-owner-name {
-  font-size: 15px; color: #ececee;
+  font-size: 15px; color: #1a1a1a;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.fx-owner-sub { font-size: 11.5px; color: #9a9a9e; margin-top: 1px; }
+.fx-owner-sub { font-size: 11.5px; color: #6e6e73; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-owner-row input[type=radio] {
   flex: 0 0 auto; width: 21px; height: 21px;
   accent-color: #4d9cf5;
@@ -5744,9 +5748,9 @@ function fxModal(o) {
         fxModalClose(cfg ? cfg.value : null);
       });
     });
-    // 有输入框就自动聚焦并选中，省一次点击
+    // 有输入框就自动聚焦并选中，省一次点击（搜索框可传 autoFocus:false 免得一进来就弹键盘）
     const field = root.querySelector('input[type=text], textarea');
-    if (field) setTimeout(() => { try { field.focus(); field.select(); } catch (e) {} }, 80);
+    if (o.autoFocus !== false && field) setTimeout(() => { try { field.focus(); field.select(); } catch (e) {} }, 80);
     if (o.onOpen) o.onOpen(root);
   });
 }
@@ -7118,6 +7122,9 @@ async function fxExtractSelected() {
 async function fxOwnerSelected(kind) { return fxActorPicker(kind || 'user'); }
 async function fxGroupSelected() { return fxActorPicker('group'); }
 
+/** 所有者/用户组列表在网页端缓存一次，避免每次打开都重新拉取（这是之前卡顿的主因之一）。 */
+const FX_ACTOR_CACHE = { user: null, group: null };
+
 async function fxActorPicker(kind) {
   const isGroup = kind === 'group';
   const paths = fxSelPaths();
@@ -7125,13 +7132,17 @@ async function fxActorPicker(kind) {
   const many = paths.length > 1;
   const p = many ? null : FM_PROPS;
 
-  let list = [];
-  try { list = await fxApi(isGroup ? '/api/fs/groups' : '/api/fs/users') || []; }
-  catch (e) { fxToast('读取' + (isGroup ? '用户组' : '用户') + '列表失败：' + e.message); return; }
+  const key = isGroup ? 'group' : 'user';
+  let list = FX_ACTOR_CACHE[key];
+  if (!Array.isArray(list) || !list.length) {
+    try { list = await fxApi(isGroup ? '/api/fs/groups' : '/api/fs/users') || []; }
+    catch (e) { fxToast('读取' + (isGroup ? '用户组' : '用户') + '列表失败：' + e.message); return; }
+    FX_ACTOR_CACHE[key] = list;
+  }
   if (!list.length) { fxToast('读不到' + (isGroup ? '用户组' : '用户') + '列表'); return; }
 
   // 应用（uid>=10000）排前面，系统账号排后面；组按 id 排
-  list = list.slice().sort((a, b) => {
+  const sorted = list.slice().sort((a, b) => {
     if (!isGroup) {
       const A = a.id >= 10000 ? 0 : 1, B = b.id >= 10000 ? 0 : 1;
       if (A !== B) return A - B;
@@ -7140,17 +7151,22 @@ async function fxActorPicker(kind) {
   });
 
   const cur = p ? (isGroup ? p.gid : p.uid) : null;
-  const rows = list.map(u => {
-    const name = u.label || u.name || ('uid ' + u.id);
-    const meta = isGroup
-      ? ('gid ' + u.id + (u.label ? ' · ' + u.name : ''))
-      : ('uid ' + u.id + ' · ' + (u.id < 10000 ? '系统' : '应用'));
-    const q = ((name || '') + ' ' + (u.name || '') + ' ' + u.id).toLowerCase();
+  const rows = sorted.map(u => {
+    // MT 的样式：主标题「u0_a422 (10422)」，副标题应用名；左侧应用图标。
+    const isApp = !isGroup && u.id >= 10000 && !!u.package;
+    const ico = isApp
+      ? `<img class="fx-owner-appicon" loading="lazy" alt="" src="${API_BASE}/api/apps/icon?package=${encodeURIComponent(u.package)}">`
+      : icon(isGroup ? 'users' : 'phone', 20);
+    const primary = `${u.name || ('uid ' + u.id)} (${u.id})`;
+    const sub = isGroup
+      ? ('gid ' + u.id)
+      : (u.label || (u.id < 10000 ? '系统' : '应用'));
+    const q = [u.name, u.label, u.package, u.id].filter(Boolean).join(' ').toLowerCase();
     return `<label class="fx-owner-row" data-q="${esc(q)}">
-      <span class="fx-owner-ico">${icon(isGroup ? 'users' : 'phone', 20)}</span>
+      <span class="fx-owner-ico">${ico}</span>
       <span class="fx-owner-main">
-        <span class="fx-owner-name">${esc(name)}</span>
-        <span class="fx-owner-sub">${esc(meta)}</span>
+        <span class="fx-owner-name">${esc(primary)}</span>
+        <span class="fx-owner-sub">${esc(sub)}</span>
       </span>
       <input type="radio" name="fxActorPick" value="${u.id}"${u.id === cur ? ' checked' : ''}>
     </label>`;
@@ -7161,6 +7177,7 @@ async function fxActorPicker(kind) {
 
   fxModal({
     title: isGroup ? '用户组' : '所有者',
+    autoFocus: false,   // 别一打开就弹键盘，列表被顶掉一半还显得卡
     body: `<div class="fx-pick-search"><input class="fx-dlg-input" type="text" id="fxActorSearch" `
       + `placeholder="搜索${isGroup ? '用户组' : '名称 / 包名 / UID'}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`
       + `<div class="fx-owner-list" id="fxActorList">${rows}</div>`,
@@ -7891,6 +7908,12 @@ function fxOpen(target) {
     fxLoad(0); fxLoad(1);
     fxPrefsRestore();
     fxBindVisibility();
+    // 预热门：所有者/用户组要先扫一遍已安装应用（pm 较慢），进文件管理器后
+    // 空闲时先拉一次，之后打开选择器就不卡了；失败也不影响使用。
+    setTimeout(() => {
+      if (!FX_ACTOR_CACHE.user) fxApi('/api/fs/users').then(l => { FX_ACTOR_CACHE.user = Array.isArray(l) ? l : []; }).catch(() => {});
+      if (!FX_ACTOR_CACHE.group) fxApi('/api/fs/groups').then(l => { FX_ACTOR_CACHE.group = Array.isArray(l) ? l : []; }).catch(() => {});
+    }, 2500);
   }
   if (target) fxGoTo(target);
   return true;

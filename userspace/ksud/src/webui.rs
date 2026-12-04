@@ -1958,28 +1958,28 @@ fn app_labels(listed: &[(String, String, i32, i64)]) -> std::collections::HashMa
 }
 
 #[cfg(target_os = "android")]
-const APPS_CACHE_TTL: Duration = Duration::from_secs(20);
+const APPS_CACHE_TTL: Duration = Duration::from_secs(180);
 
 #[cfg(target_os = "android")]
 static APPS_CACHE: std::sync::Mutex<Option<(std::time::Instant, std::sync::Arc<Vec<AppRow>>)>> =
     std::sync::Mutex::new(None);
 
 #[cfg(target_os = "android")]
-/// (uid, 应用名) —— 属性页选"所有者"时要显示应用名，和 MT 一样。
+/// (uid, 包名, 应用名) —— 属性页选「所有者」时要显示应用图标/应用名，和 MT 一样。
 #[cfg(target_os = "android")]
-pub fn apps_snapshot() -> Vec<(u32, String)> {
+pub fn apps_snapshot() -> Vec<(u32, String, String)> {
     apps_cached()
         .iter()
         .filter_map(|row| {
-            u32::try_from(row.uid)
-                .ok()
-                .map(|uid| (uid, row.label.clone()))
+            u32::try_from(row.uid).ok().map(|uid| {
+                (uid, row.package.clone(), row.label.clone())
+            })
         })
         .collect()
 }
 
 #[cfg(not(target_os = "android"))]
-pub fn apps_snapshot() -> Vec<(u32, String)> {
+pub fn apps_snapshot() -> Vec<(u32, String, String)> {
     Vec::new()
 }
 

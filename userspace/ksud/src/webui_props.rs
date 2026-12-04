@@ -1130,6 +1130,8 @@ pub struct OwnerEntry {
     pub name: String,
     /// 应用名（uid 对应到某个已安装应用时才有），MT 里显示在第二行
     pub label: String,
+    /// 应用包名（用于取应用图标），系统账号为空
+    pub package: String,
 }
 
 /// 读 passwd 风格的文本，返回 (id, name)。
@@ -1296,8 +1298,8 @@ const KNOWN_GROUPS: &[(u32, &str)] = &[
 pub fn list_owners() -> Vec<OwnerEntry> {
     use std::collections::BTreeMap;
 
-    // uid -> (name, label)
-    let mut map: BTreeMap<u32, (String, String)> = BTreeMap::new();
+    // uid -> (name, label, package)
+    let mut map: BTreeMap<u32, (String, String, String)> = BTreeMap::new();
 
     for path in [
         "/system/etc/passwd",
@@ -1305,17 +1307,17 @@ pub fn list_owners() -> Vec<OwnerEntry> {
         "/product/etc/passwd",
     ] {
         for (id, name) in parse_passwd_file(path) {
-            map.insert(id, (name, String::new()));
+            map.insert(id, (name, String::new(), String::new()));
         }
     }
 
-    // 已安装应用：uid 在 10000 以上，MT 会在第二行显示应用名。
-    for (uid, label) in crate::webui::apps_snapshot() {
-        map.insert(uid, (android_uid_name(uid), label));
+    // 已安装应用：uid 在 10000 以上，MT 会在第二行显示应用名，并且显示应用图标。
+    for (uid, package, label) in crate::webui::apps_snapshot() {
+        map.insert(uid, (android_uid_name(uid), label, package));
     }
 
     map.into_iter()
-        .map(|(id, (name, label))| OwnerEntry { id, name, label })
+        .map(|(id, (name, label, package))| OwnerEntry { id, name, label, package })
         .collect()
 }
 
@@ -1344,7 +1346,7 @@ pub fn list_groups() -> Vec<OwnerEntry> {
     }
 
     map.into_iter()
-        .map(|(id, (name, label))| OwnerEntry { id, name, label })
+        .map(|(id, (name, label))| OwnerEntry { id, name, label, package: String::new() })
         .collect()
 }
 
