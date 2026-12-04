@@ -43,8 +43,11 @@ extra["androidBuildToolsVersion"] = "36.1.0"
 extra["androidCompileNdkVersion"] = libs.versions.ndk.get()
 extra["androidSourceCompatibility"] = JavaVersion.VERSION_21
 extra["androidTargetCompatibility"] = JavaVersion.VERSION_21
-extra["managerVersionCode"] = 30000 + getGitCommitCount() + 700
-extra["managerVersionName"] = getGitDescribe()
+// 版本对齐官方 Baka-SU/BakaSU v4.2.0-rc3（versionCode 35300）。
+// 以前用 git commit 数推算，fork 上多提交会把版本号顶高、和官方对不上；
+// 这里默认钉死官方值，CI 需要时可 -PKSU_VERSION_CODE / -PKSU_VERSION_NAME 覆盖。
+extra["managerVersionCode"] = (project.findProperty("KSU_VERSION_CODE")?.toString()?.toIntOrNull()) ?: 35300
+extra["managerVersionName"] = project.findProperty("KSU_VERSION_NAME")?.toString() ?: "v4.2.0-rc3"
 extra["isPrBuild"] = project.findProperty("IS_PR_BUILD")?.toString()?.toBoolean() ?: false
 extra["defaultManagerPackageName"] = "com.resukisu.resukisu"
 extra["managerPackageName"] = project.findProperty("KSU_PACKAGE_NAME")?.toString() ?: extra["defaultManagerPackageName"]
