@@ -291,6 +291,15 @@ body.fm-files .topbar { background: transparent; backdrop-filter: none; -webkit-
 .bottombar-item span { font-size: 11px; font-weight: 500; }
 .modal-overlay { position: fixed; inset: 0; overscroll-behavior: none; background: rgba(0,0,0,0.4); backdrop-filter: blur(4px); z-index: 200; display: none; align-items: flex-end; justify-content: center; animation: fadeIn 0.2s; }
 .modal-overlay.show { display: flex; }
+/* 旧版（设置页/主题/Keybox/日志级别等）通用对话框的外壳。
+   新文件管理器把 #page-files 整个换掉了，连带把原来的 #fmModal 节点也弄没了，
+   于是 fmDialog() 里 document.getElementById('fmModalTitle').textContent 直接空指针
+   ——「首页主题」打不开报 Cannot set properties of null 就是这个。这里把外壳补回来。 */
+.fm-modal { position: fixed; inset: 0; z-index: 360; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,0.45); }
+.fm-modal.show { display: flex; animation: fadeIn 0.14s ease-out; }
+.fm-modal-card { width: 100%; max-width: min(88vw, 420px); max-height: 80vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--bg-secondary); color: var(--text-primary); border-radius: 16px; padding: 16px; box-shadow: 0 14px 44px rgba(0,0,0,0.4); }
+.fm-modal-title { font-size: 18px; font-weight: 600; margin-bottom: 12px; }
+.fm-modal-body { font-size: 14px; line-height: 1.6; }
 body.modal-open { overflow: hidden; }
 .modal { background: var(--bg-secondary); overscroll-behavior: contain; border-radius: var(--radius) var(--radius) 0 0; width: 100%; max-width: 600px; max-height: 80vh; overflow-y: auto; animation: slideUp 0.3s cubic-bezier(0.4, 0, 0.2, 1); padding-bottom: var(--safe-bottom); }
 @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
@@ -940,6 +949,10 @@ body.modal-open { overflow: hidden; }
 .fx-sheet-ico { flex: 0 0 auto; display: flex; color: var(--fx-sheet-dim); }
 .fx-sheet-item.on .fx-sheet-ico, .fx-sheet-item.danger .fx-sheet-ico { color: inherit; }
 .fx-sheet-txt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 两行条目：标题在上，路径 11px 小字在下（快速跳转的书签就是这样） */
+.fx-sheet-item.has-desc { min-height: 52px; }
+.fx-sheet-item.has-desc .fx-sheet-txt { white-space: normal; }
+.fx-sheet-desc { display: block; margin-top: 1px; font-size: 11px; line-height: 1.3; color: var(--fx-sheet-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-sheet-sub { flex: 0 0 auto; font-size: 13px; color: var(--fx-sheet-dim); }
 .fx-sheet-mark {
   flex: 0 0 auto; display: flex; color: var(--fx-sheet-dim);
@@ -1606,6 +1619,13 @@ body.fm-files .fx-bar { padding-left: 0; padding-right: 0; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>设置</span>
       </div>
+    </div>
+  </div>
+
+  <div class="fm-modal" id="fmModal" onclick="if(event.target===this)fmDialogClose()">
+    <div class="fm-modal-card">
+      <div class="fm-modal-title" id="fmModalTitle"></div>
+      <div class="fm-modal-body" id="fmModalBody"></div>
     </div>
   </div>
 
@@ -5621,10 +5641,12 @@ function sheetHTML(o) {
         + `</button>`;
     }
     return `<button class="fx-sheet-item${it.danger ? ' danger' : ''}`
-      + `${it.disabled ? ' off' : ''}${it.hasSub ? ' has-sub' : ''}" `
+      + `${it.disabled ? ' off' : ''}${it.hasSub ? ' has-sub' : ''}${it.desc ? ' has-desc' : ''}" `
       + `${it.disabled ? 'disabled' : `onclick="${it.onclick}"`}>`
       + `<span class="fx-sheet-ico">${it.icon ? icon(it.icon, 20) : ''}</span>`
-      + `<span class="fx-sheet-txt">${esc(it.label)}</span>`
+      + `<span class="fx-sheet-txt">${esc(it.label)}`
+      + (it.desc ? `<span class="fx-sheet-desc">${esc(it.desc)}</span>` : '')
+      + `</span>`
       + (it.sub ? `<span class="fx-sheet-sub">${esc(it.sub)}</span>` : '')
       + `<span class="fx-sheet-mark"></span>`
       + `</button>`;
@@ -7222,24 +7244,40 @@ function parseTimeText(s) {
 
 // ---------- 快速跳转 ----------
 
+/** 快速跳转：书签（自定义名在上、路径小字在下）+ 分区，路径一律单行省略。 */
 async function fxRootsSheet() {
+  let jumps = [];
+  try { jumps = await fxApi('/api/fs/jumps') || []; } catch (e) { jumps = []; }
+  if (!Array.isArray(jumps)) jumps = [];
   let roots = [];
-  try { roots = await fxApi('/api/fs/roots') || []; } catch (e) { roots = []; }
-  const items = (roots || []).map(r => {
+  try {
+    const r = await fxApi('/api/fs/roots');
+    roots = Array.isArray(r) ? r : ((r && r.roots) || []);
+  } catch (e) { roots = []; }
+
+  const items = [];
+  // 书签：名字为主、路径为 11px 小字挂在下面
+  jumps.forEach(j => {
+    if (!j || !j.path) return;
+    items.push({
+      icon: 'bookmark',
+      label: j.name || j.path,
+      desc: j.path,
+      onclick: `fxSheetClose();fxGoTo(${jsq(j.path)})`,
+    });
+  });
+  // 分区最多列 3 条（和需求一致：快捷跳转里路径最多显示三条）
+  roots.slice(0, 3).forEach(r => {
     const label = r.label || r.name || r.path;
-    return {
-      icon: 'folder',
-      label,
-      sub: label === r.path ? '' : r.path,
-      onclick: `fxSheetClose();fxGoTo(${jsq(r.path)})`,
-    };
+    if (!r.path) return;
+    items.push({ icon: 'folder', label, desc: label === r.path ? '' : r.path, onclick: `fxSheetClose();fxGoTo(${jsq(r.path)})` });
   });
   if (!items.length) {
-    ['/sdcard', '/data/adb', '/data/adb/modules', '/system', '/'].forEach(p => {
-      items.push({ icon: 'folder', label: p, onclick: `fxSheetClose();fxGoTo(${jsq(p)})` });
+    ['/sdcard', '/data/adb', '/'].forEach(p => {
+      items.push({ icon: 'folder', label: p, desc: p === '/sdcard' ? '内部存储' : '', onclick: `fxSheetClose();fxGoTo(${jsq(p)})` });
     });
   }
-  fxSheet(sheetHTML({ title: '快速跳转', items }));
+  fxSheet(sheetHTML({ title: '快速跳转', items, side: 'left' }));
 }
 
 /** 字节 → 统一单位（B9）：≥1GiB 用 G，否则用 M，都保留两位小数，0 显示 0.00M。 */
@@ -7335,6 +7373,7 @@ function fxDrawerSheet() {
   // 顺序照 MT：存储/刷新/搜索/全选/过滤/排序/终端/隐藏文件/书签/首页/交换窗口/退出
   const items = [
     { icon: 'storage', label: '存储空间', onclick: 'fxSheetClose();fxStorageSheet()' },
+    { icon: 'bookmark', label: '快速跳转', onclick: 'fxSheetClose();fxRootsSheet()' },
     { icon: 'refresh',  label: '刷新',     onclick: 'fxSheetClose();fxLoad(FX.active)' },
     { icon: 'search',   label: '搜索',     onclick: 'fxSheetClose();fxSearchOpen()' },
     { icon: 'check',    label: '全选',     onclick: 'fxSheetClose();fxToggleSelectAll()' },
@@ -7444,10 +7483,42 @@ function fxSetHome() {
   fxToast('首页已设为 ' + p);
 }
 
-function fxAddBookmark() {
-  const p = FX.panes[FX.active].path;
-  fxPostJSON('/api/fs/jumps', { jumps: [{ name: p.split('/').filter(Boolean).pop() || '/', path: p }] })
-    .then(() => fxToast('已加入快速跳转'), () => fxToast('加入失败'));
+/** 添加书签：自定义名字 + 路径（默认当前目录）。之前只写死路径、不提问，
+ *  而且直接覆盖整个书签列表（把别人的收藏冲掉）。现在读旧表 + 追加去重。 */
+async function fxAddBookmark() {
+  const cur = FX.panes[FX.active].path;
+  const def = cur.split('/').filter(Boolean).pop() || '内部存储';
+  let name = def, path = cur;
+  const res = await fxModal({
+    title: '添加书签',
+    body: `<label class="fx-dlg-label">名称</label>`
+      + `<input class="fx-dlg-input" type="text" id="fxBkName" value="${esc(def)}" autocomplete="off" spellcheck="false">`
+      + `<label class="fx-dlg-label" style="margin-top:12px;display:block;">路径</label>`
+      + `<input class="fx-dlg-input" type="text" id="fxBkPath" value="${esc(cur)}" autocomplete="off" autocapitalize="off" spellcheck="false">`,
+    buttons: [
+      { label: '取消', value: null },
+      { label: '保存', value: 'ok', primary: true, onClick: () => {
+        const n = document.getElementById('fxBkName');
+        const p = document.getElementById('fxBkPath');
+        name = n ? n.value.trim() : '';
+        path = p ? p.value.trim() : '';
+        return true;
+      } },
+    ],
+  });
+  if (res !== 'ok') return;
+  if (!name || !path) { fxToast('名称和路径都不能为空'); return; }
+  let jumps = [];
+  try { jumps = await fxApi('/api/fs/jumps') || []; } catch (e) { jumps = []; }
+  if (!Array.isArray(jumps)) jumps = [];
+  jumps = jumps.filter(j => j && j.path !== path);
+  jumps.push({ name, path });
+  try {
+    await fxPostJSON('/api/fs/jumps', { jumps });
+    fxToast('已添加书签「' + name + '」');
+  } catch (e) {
+    fxToast('添加失败：' + e.message);
+  }
 }
 
 function fxToggleHidden() {
