@@ -1466,6 +1466,15 @@ body.fm-files .fx-bar { padding-left: 0; padding-right: 0; }
 }
 .fx-ck-gear:active { background: rgba(255,255,255,0.1); }
 .fx-ck-gear svg { width: 18px; height: 18px; }
+/* 校验备注 / 文件比对 */
+.fx-ck-note { font-size: 12px; color: #9a9a9e; margin: -4px 0 10px; }
+.fx-cmp-head { font-size: 15px; font-weight: 600; margin-bottom: 10px; padding: 8px 10px; border-radius: 8px; }
+.fx-cmp-head.same { background: rgba(74, 222, 128, 0.15); color: #4ade80; }
+.fx-cmp-head.diff { background: rgba(255, 95, 86, 0.15); color: #ff6b6b; }
+.fx-cmp-row { display: flex; gap: 10px; padding: 4px 0; font-size: 13px; }
+.fx-cmp-k { flex: 0 0 auto; width: 64px; color: #9a9a9e; }
+.fx-cmp-v { flex: 1 1 auto; min-width: 0; word-break: break-all; color: #e8e8ea; }
+.fx-cmp-mono { margin-top: 6px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: #9a9a9e; word-break: break-all; }
 </style>
 </head>
 <body>
@@ -6106,6 +6115,7 @@ function fxMoreOnSel() {
     { icon: 'rename', label: '重命名', onclick: 'fxSheetClose();fxRenameSelected()' },
     { icon: 'info', label: '属性', onclick: 'fxSheetClose();fxPropsSelected()' },
     { icon: 'check', label: '校验', onclick: 'fxSheetClose();fxChecksumSelected()' },
+    { icon: 'check', label: '文件比对', onclick: 'fxSheetClose();fxCompareSelected()' },
     { icon: 'zip', label: '压缩', onclick: 'fxSheetClose();fxZipSelected()' },
     { icon: 'unzip', label: '解压到对侧', onclick: 'fxSheetClose();fxExtractSelected()' },
     { icon: 'perm', label: '权限', onclick: 'fxSheetClose();fxPermSelected()' },
@@ -6467,25 +6477,32 @@ function fxChecksumSelected() {
   fxChecksum(e);
 }
 
+/** 文件比对：选两个文件/文件夹，比较聚合哈希是否一致。 */
+async function fxCompareSelected() {
+  const paths = fxSelPaths();
+  if (paths.length !== 2) { fxToast('请先选中两个文件或文件夹'); return; }
+  const [a, b] = paths;
+  let r;
+  try {
+    r = await fxApi('/api/fs/compare?path1=' + encodeURIComponent(a) + '&path2=' + encodeURIComponent(b));
+  } catch (e) { fxToast('比对失败：' + e.message); return; }
+  const sizeTxt = (n) => fmtSize(Number(n) || 0);
+  const row = (k, v) => `<div class="fx-cmp-row"><span class="fx-cmp-k">${k}</span><span class="fx-cmp-v">${esc(v)}</span></div>`;
+  const same = !!(r && r.same);
+  fxModal({
+    title: '文件比对',
+    body: `<div class="fx-cmp-head ${same ? 'same' : 'diff'}">${same ? '内容相同' : '内容不同'}</div>`
+      + row('文件 A', a) + row('大小', sizeTxt(r && r.size1) + (r && r.is_dir1 ? '（文件夹 ' + (r.files1 || 0) + ' 个文件）' : ''))
+      + row('文件 B', b) + row('大小', sizeTxt(r && r.size2) + (r && r.is_dir2 ? '（文件夹 ' + (r.files2 || 0) + ' 个文件）' : ''))
+      + `<div class="fx-cmp-mono">SHA256 A：${esc((r && r.sha256_1) || '')}</div>`
+      + `<div class="fx-cmp-mono">SHA256 B：${esc((r && r.sha256_2) || '')}</div>`,
+    buttons: [{ label: '关闭', value: true, primary: true }],
+    onOpen: root => { const d = root.querySelector('.fx-dlg'); if (d) d.classList.add('is-dark'); },
+  });
+}
+
 async function fxChecksum(p) {
   if (!p) { fxToast('没有要校验的文件'); return; }
-  if (p.is_dir) {
-    let files = 0, dirs = 0, total = 0;
-    try {
-      const inner = await fxApi('/api/fs/list?path=' + encodeURIComponent(p.path)) || [];
-      inner.forEach(e => { if (e.is_dir) dirs++; else { files++; total += (e.size || 0); } });
-    } catch (e) { /* 读不到按 0 */ }
-    fxModal({
-      title: '校验',
-      body: `<div class="fx-ck-row"><div class="fx-ck-label">文件名</div><div class="fx-ck-line"><input class="fx-ck-val" readonly value="${esc(p.path || p.name)}"></div></div>`
-        + `<div class="fx-ck-row"><div class="fx-ck-label">类型</div><div class="fx-ck-line"><input class="fx-ck-val" readonly value="文件夹（不做哈希）"></div></div>`
-        + `<div class="fx-ck-row"><div class="fx-ck-label">当前目录共</div><div class="fx-ck-line"><input class="fx-ck-val" readonly value="${files} 个文件 / ${dirs} 个文件夹，合计 ${fmtSize(total)}"></div></div>`,
-      buttons: [{ label: '关闭', value: true, primary: true }],
-      onOpen: root => { const d = root.querySelector('.fx-dlg'); if (d) d.classList.add('is-dark'); },
-    });
-    return;
-  }
-
   const name = p.name || String(p.path || '').split('/').pop() || '';
   const path = p.path || '';
   const row = (label, id) =>
@@ -6497,6 +6514,9 @@ async function fxChecksum(p) {
     title: '校验',
     body: `<div class="fx-ck-row"><div class="fx-ck-label">文件名</div>`
       + `<div class="fx-ck-line"><input class="fx-ck-val" id="ckName" readonly value="${esc(path || name)}" title="${esc(path || name)}"></div></div>`
+      + `<div class="fx-ck-row" id="ckInfoRow" style="display:none"><div class="fx-ck-label">范围</div>`
+      + `<div class="fx-ck-line"><input class="fx-ck-val" id="ckInfo" readonly value=""></div></div>`
+      + `<div class="fx-ck-note" id="ckNote"></div>`
       + row('MD5', 'ckMd5') + row('SHA1', 'ckSha1') + row('SHA256', 'ckSha256') + row('CRC32', 'ckCrc32')
       + `<div class="fx-ck-row"><div class="fx-ck-label">粘贴并校验</div>`
       + `<div class="fx-ck-line"><input class="fx-ck-val" id="ckVerify" placeholder="粘贴哈希值，自动比对" spellcheck="false" autocomplete="off">`
@@ -6536,7 +6556,18 @@ async function fxChecksum(p) {
       if (verify) verify.addEventListener('input', () => fxVerifySum());
       if (!path) { fxToast('没有文件路径'); return; }
       fxApi('/api/fs/checksums?path=' + encodeURIComponent(path))
-        .then(sums => { FX_SUMS = sums || {}; fxRenderSums(); })
+        .then(sums => {
+          FX_SUMS = sums || {};
+          if (sums && sums.is_dir) {
+            const info = root.querySelector('#ckInfo');
+            if (info) info.value = (sums.files || 0) + ' 个文件 · ' + fmtSize(sums.size || 0);
+            const rowEl = root.querySelector('#ckInfoRow');
+            if (rowEl) rowEl.style.display = '';
+            const note = root.querySelector('#ckNote');
+            if (note) note.textContent = '文件夹校验：按相对路径排序，把「路径 + 文件内容」依次计入哈希，同内容同结构结果一致。';
+          }
+          fxRenderSums();
+        })
         .catch(e => {
           ['ckMd5', 'ckSha1', 'ckSha256', 'ckCrc32'].forEach(id => {
             const el = root.querySelector('#' + id);
@@ -7129,6 +7160,7 @@ function fxSelActionSheet() {
     { icon: 'tool',  label: '工具', onclick: 'fxSheetClose();fxMoreOnSel()' },
     { icon: 'zip',   label: '压缩', onclick: 'fxSheetClose();fxZipSelected()' },
     { icon: 'info',  label: '属性', onclick: 'fxSheetClose();fxPropsSelected()' },
+    { icon: 'check', label: '文件比对', onclick: 'fxSheetClose();fxCompareSelected()' },
   ];
   fxSheet(sheetHTML({ title: `已选 ${n} 项 ${arrow} ${to}`, items }));
 }
