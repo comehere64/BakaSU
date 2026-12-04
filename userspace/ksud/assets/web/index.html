@@ -882,12 +882,12 @@ body.modal-open { overflow: hidden; }
   position: fixed;
   top: calc(8px + var(--safe-top));
   right: 8px;
-  width: min(58vw, 260px);
+  width: min(46vw, 220px);
   max-width: calc(100vw - 16px);
   background: #2b2b2d;
   background: var(--fx-sheet-bg);
   border-radius: 14px;
-  padding: 6px 0;
+  padding: 4px 0;
   box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5);
   animation: fxPopIn 0.14s ease-out;
   max-height: 74vh; overflow-y: auto;
@@ -897,15 +897,16 @@ body.modal-open { overflow: hidden; }
   to { opacity: 1; transform: none; }
 }
 .fx-sheet-title {
-  padding: 8px 16px 6px; font-size: 13px; font-weight: 600;
+  padding: 6px 12px 4px; font-size: 12.5px; font-weight: 600;
   color: #9a9a9e;
   color: var(--fx-sheet-dim);
   text-align: left;
 }
 .fx-sheet-body { display: flex; flex-direction: column; }
-.fx-sheet.fx-sheet-wide { width: min(86vw, 400px); }
+.fx-sheet.fx-sheet-wide { width: min(80vw, 320px); }
 /* 左侧抽屉：从左上角滑出，而不是右侧三点那种贴右上的面板 */
-.fx-sheet.fx-sheet-left { left: 8px; right: auto; animation: fxPopInLeft 0.16s ease-out; }
+.fx-sheet.fx-sheet-left { left: 8px; right: auto; width: min(50vw, 240px); animation: fxPopInLeft 0.16s ease-out; }
+.fx-sheet.fx-sheet-left.fx-sheet-wide { width: min(80vw, 320px); }
 @keyframes fxPopInLeft {
   from { opacity: 0; transform: translateX(-10px) scale(0.98); }
   to { opacity: 1; transform: none; }
@@ -923,12 +924,12 @@ body.modal-open { overflow: hidden; }
 .fx-stor-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--fx-accent, #4d9cf5); transition: width 0.25s ease; }
 /* 每一行：图标 + 大字 + 右侧箭头 */
 .fx-sheet-item {
-  display: flex; align-items: center; gap: 14px;
-  width: 100%; min-height: 52px; padding: 0 16px;
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 44px; padding: 0 12px;
   border: 0; background: transparent;
   color: #e8e8ea;
   color: var(--fx-sheet-text);
-  font-size: 16px; font-family: inherit;
+  font-size: 15px; font-family: inherit;
   text-align: left; cursor: pointer;
 }
 .fx-sheet-item .fx-sheet-ico { color: #9a9a9e; color: var(--fx-sheet-dim); }
@@ -1289,7 +1290,7 @@ body.modal-open { overflow: hidden; }
 /* ---------- MT 形态的顶栏（在文件管理页面内） ---------- */
 .fx-titlebar {
   display: flex; align-items: center; gap: 2px;
-  padding: 6px 6px;
+  padding: 4px 4px;
   background: var(--fx-fm-bg);
   border-bottom: 1px solid var(--fx-fm-line);
   flex: 0 0 auto;
@@ -1303,11 +1304,11 @@ body.modal-open { overflow: hidden; }
 .fx-tb-btn:active { background: rgba(255, 255, 255, 0.08); transform: scale(0.94); }
 .fx-tb-main { flex: 1 1 auto; min-width: 0; padding: 0 4px; cursor: pointer; }
 .fx-tb-path {
-  font-size: 17px; font-weight: 500; color: var(--fx-fm-text);
+  font-size: 16px; font-weight: 500; color: var(--fx-fm-text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .fx-tb-sub {
-  font-size: 12px; color: var(--fx-fm-dim); margin-top: 1px;
+  font-size: 11.5px; color: var(--fx-fm-dim); margin-top: 1px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 /* 顶栏外层容器：本身不画东西，视觉全交给里面的 .fx-titlebar */
@@ -1320,14 +1321,13 @@ body.fm-files .topbar { display: none; }
    MT 的行高和字号是跟着密度走的，这里用 clamp() 让它们随视口宽度连续变化，
    这样在 360dp 手机和 800dp 平板都不会出现「名字被截断」或「行特别空」。 */
 #page-files {
-  /* 尺寸对齐截图：行更矮、图标更小。之前 38~52px 的图标和 56~72px 的行
-     在手机上显得特别笨重，列表一屏放不下几行。 */
-  --fx-row-h: clamp(50px, 11.5vw, 60px);
-  --fx-row-pad: clamp(6px, 1.6vw, 10px);
-  --fx-icon: clamp(32px, 8vw, 40px);
-  --fx-icon-svg: clamp(17px, 4.3vw, 22px);
-  --fx-name-fs: clamp(14.5px, 4vw, 17px);
-  --fx-meta-fs: clamp(11px, 2.9vw, 12.5px);
+  /* 尺寸对齐截图：行更紧凑一点，一屏能多放两行，翻起来更跟手 */
+  --fx-row-h: clamp(44px, 10vw, 52px);
+  --fx-row-pad: clamp(5px, 1.4vw, 8px);
+  --fx-icon: clamp(30px, 7.4vw, 36px);
+  --fx-icon-svg: clamp(16px, 4vw, 20px);
+  --fx-name-fs: clamp(14px, 3.8vw, 16px);
+  --fx-meta-fs: clamp(11px, 2.8vw, 12px);
 }
 .fx-row { min-height: var(--fx-row-h); padding: var(--fx-row-pad) clamp(10px, 3vw, 16px); }
 .fx-row-icon { width: var(--fx-icon); height: var(--fx-icon); }
@@ -5615,7 +5615,7 @@ function sheetHTML(o) {
     if (it.type === 'radio') {
       return `<button class="fx-sheet-item${it.on ? ' on' : ''}" `
         + `onclick="${it.onclick}">`
-        + `<span class="fx-sheet-ico">${it.icon ? icon(it.icon, 24) : ''}</span>`
+        + `<span class="fx-sheet-ico">${it.icon ? icon(it.icon, 20) : ''}</span>`
         + `<span class="fx-sheet-txt">${esc(it.label)}</span>`
         + `<span class="fx-sheet-mark">${it.on ? icon('check', 20) : ''}</span>`
         + `</button>`;
@@ -5623,7 +5623,7 @@ function sheetHTML(o) {
     return `<button class="fx-sheet-item${it.danger ? ' danger' : ''}`
       + `${it.disabled ? ' off' : ''}${it.hasSub ? ' has-sub' : ''}" `
       + `${it.disabled ? 'disabled' : `onclick="${it.onclick}"`}>`
-      + `<span class="fx-sheet-ico">${it.icon ? icon(it.icon, 24) : ''}</span>`
+      + `<span class="fx-sheet-ico">${it.icon ? icon(it.icon, 20) : ''}</span>`
       + `<span class="fx-sheet-txt">${esc(it.label)}</span>`
       + (it.sub ? `<span class="fx-sheet-sub">${esc(it.sub)}</span>` : '')
       + `<span class="fx-sheet-mark"></span>`
@@ -5783,8 +5783,9 @@ function fxSelSheet() {
       root.querySelectorAll('.fx-sel-x').forEach(btn => {
         btn.addEventListener('click', () => {
           FX.sel.delete(btn.dataset.path);
-          if (!FX.sel.size) { fxModalClose(true); fxRenderAll(); return; }
-          fxRenderAll();
+          if (!FX.sel.size) { fxModalClose(true); fxSyncSelDom(); fxRenderChrome(); return; }
+          fxSyncSelDom();
+          fxRenderChrome();
           fxSelSheet();   // 重开，保持列表是最新的
         });
       });
@@ -5923,31 +5924,35 @@ function fxRenderChrome() {
   const addr = $('fxAddr');
   if (addr) {
     const list = p.entries || [];
-    const stat = {
-      dirs: list.filter(e => e.is_dir).length,
-      files: list.filter(e => !e.is_dir).length,
-    };
-    addr.innerHTML = addressHTML({
-      path: p.arc ? p.arc.path + (p.arc.sub ? '/' + p.arc.sub : '') : p.path,
-      sort: FX.sort,
-      stat,
-    });
+    const dirs = list.filter(e => e.is_dir).length;
+    const files = list.length - dirs;
+    // 只在路径/统计变化时才重刷地址栏，切换选中不用动它（省一次 innerHTML）
+    const key = (p.arc ? p.arc.path + '/' + p.arc.sub : p.path) + '|' + dirs + '|' + files;
+    if (key !== FX._addrKey) {
+      FX._addrKey = key;
+      addr.innerHTML = addressHTML({
+        path: p.arc ? p.arc.path + (p.arc.sub ? '/' + p.arc.sub : '') : p.path,
+        sort: FX.sort,
+        stat: { dirs, files },
+      });
+    }
   }
   const bar = $('fxBar');
   if (bar) {
     const pp = FX.panes[FX.active] || FX.panes[0];
-    // .sel 类切到 #fxBar 本身（它是唯一的外壳），内容只放按钮/操作行
-    bar.classList.toggle('sel', FX.sel.size > 0);
-    bar.innerHTML = actionBarHTML({
-      count: FX.sel.size,
-      canBack: pp.hpos > 0,
-      canFwd: pp.hpos < (pp.hist ? pp.hist.length - 1 : 0),
-      canUp: !(pp.path === '/' && !pp.arc),
-    });
+    const barKey = [FX.sel.size, FX.active, pp.hpos, pp.hist ? pp.hist.length : 0, pp.path, pp.arc ? pp.arc.path : ''].join('|');
+    if (barKey !== FX._barKey) {
+      FX._barKey = barKey;
+      // .sel 类切到 #fxBar 本身（它是唯一的外壳），内容只放按钮/操作行
+      bar.classList.toggle('sel', FX.sel.size > 0);
+      bar.innerHTML = actionBarHTML({
+        count: FX.sel.size,
+        canBack: pp.hpos > 0,
+        canFwd: pp.hpos < (pp.hist ? pp.hist.length - 1 : 0),
+        canUp: !(pp.path === '/' && !pp.arc),
+      });
+    }
   }
-  // 面包屑滚到最右，先看到当前目录名
-  const c = $('fxCrumbs');
-  if (c) c.scrollLeft = c.scrollWidth;
 }
 
 function fxRenderAll() {
@@ -6038,16 +6043,37 @@ function fxNav(kind) {
 
 // ---------- 选择 ----------
 
+/** 只同步「选中态」的 DOM class，不重建列表。
+ *  以前每次点选都 fxRenderAll() 重刷两栏 innerHTML，几十个文件就会卡一下。 */
+function fxSyncSelDom() {
+  [0, 1].forEach(i => {
+    const host = document.getElementById('fxPane' + i);
+    if (!host) return;
+    const list = host.querySelector('.fx-pane-list');
+    if (!list) return;
+    const entries = FX.panes[i].entries || [];
+    list.querySelectorAll('.fx-row, .fx-cell').forEach(row => {
+      const idx = Number(row.dataset.i);
+      if (idx < 0) return;
+      const e = entries[idx];
+      if (e) row.classList.toggle('sel', FX.sel.has(e.path));
+    });
+  });
+}
+
 function fxClearSel() {
   if (!FX.sel.size) return;
   FX.sel.clear();
   FX.anchor = null;
-  fxRenderAll();
+  fxSyncSelDom();
+  fxRenderChrome();
 }
 
-function fxToggle(path) {
+function fxToggle(path, paneIndex) {
   if (FX.sel.has(path)) FX.sel.delete(path); else FX.sel.add(path);
-  fxRenderAll();
+  if (paneIndex != null) FX.active = paneIndex;
+  fxSyncSelDom();
+  fxRenderChrome();
 }
 
 /** 当前面板的条目（含 .. 偏移）。 */
@@ -6062,7 +6088,8 @@ function fxToggleSelectAll() {
   if (all) { fxClearSel(); return; }
   FX.sel.clear();
   list.forEach(e => FX.sel.add(e.path));
-  fxRenderAll();
+  fxSyncSelDom();
+  fxRenderChrome();
 }
 
 // ---------- 与后端动作 ----------
@@ -6099,7 +6126,6 @@ async function fxTransferToOther(cut) {
     const n = Array.isArray(written) ? written.length : paths.length;
     fxToast(`已${verb} ${n} 项到 ${to}`);
     FX.sel.clear();
-    fxRenderAll();
     fxLoad(0); fxLoad(1);
   };
   try {
@@ -6255,7 +6281,7 @@ function fxBindGestures() {
     const entry = fxRowEntry(i, row);
     if (!entry) return;
     FX.active = i;
-    if (!FX.sel.has(entry.path)) { FX.sel.clear(); FX.sel.add(entry.path); fxRenderAll(); }
+    if (!FX.sel.has(entry.path)) { FX.sel.clear(); FX.sel.add(entry.path); fxSyncSelDom(); fxRenderChrome(); }
     fxItemSheet(entry, i);
   });
 
@@ -6297,7 +6323,7 @@ function fxOnRowClick(ev, paneIndex) {
   if (!entry) return;
 
   // 处于选择态：点是切换选中
-  if (FX.sel.size) { fxToggle(entry.path); return; }
+  if (FX.sel.size) { fxToggle(entry.path, paneIndex); return; }
 
   // 选文件模式：只挑文件
   if (FX.pick) {
@@ -6365,7 +6391,8 @@ function fxTouchStart(ev, paneIndex) {
         if (!FX.sel.size) FX.sel.clear();
         FX.sel.add(entry.path);
         FX.anchor = idx;
-        fxRenderAll();
+        fxSyncSelDom();
+        fxRenderChrome();
       } else {
         FX.anchor = FX.anchor == null ? idx : FX.anchor;
       }
@@ -6392,7 +6419,7 @@ function fxTouchMove(ev, paneIndex) {
       if (dx <= -FX_SWIPE_SELECT) {
         d.long = true;
         FX.suppress = true;
-        if (!FX.sel.size) { FX.sel.clear(); FX.sel.add(d.entry.path); FX.anchor = d.idx; fxRenderAll(); }
+        if (!FX.sel.size) { FX.sel.clear(); FX.sel.add(d.entry.path); FX.anchor = d.idx; fxSyncSelDom(); fxRenderChrome(); }
       }
       return;
     }
@@ -6414,7 +6441,16 @@ function fxTouchMove(ev, paneIndex) {
   const hi = Math.max(FX.anchor == null ? d.idx : FX.anchor, idx);
   FX.sel.clear();
   for (let i = lo; i <= hi; i++) if (list[i]) FX.sel.add(list[i].path);
-  fxRenderAll();
+  fxScheduleSelDom();
+}
+
+let fxSelRaf = 0;
+/** 拖选时每帧最多同步一次选中态，避免手指移动过程中把主线程占满。 */
+function fxScheduleSelDom() {
+  if (fxSelRaf) return;
+  fxSelRaf = (typeof requestAnimationFrame === 'function')
+    ? requestAnimationFrame(() => { fxSelRaf = 0; fxSyncSelDom(); fxRenderChrome(); })
+    : setTimeout(() => { fxSelRaf = 0; fxSyncSelDom(); fxRenderChrome(); }, 16);
 }
 
 let fxSuppressTimer = null;
@@ -6536,8 +6572,7 @@ function fxOpenDefault() {
   if (!paths.length) return;
   const entry = fxEntryOf(FX.active, paths[0]);
   if (!entry) return;
-  FX.sel.clear();
-  fxRenderAll();
+  fxClearSel();
   if (entry.is_dir) { fxGoTo(entry.path, FX.active); return; }
   if (isArchive(entry)) { fxArcOpen(FX.active, entry.path); return; }
   fxOpenFile(entry, FX.active);
@@ -7355,7 +7390,7 @@ function fxSetFilter(id) {
 function fxMoreSheet() {
   const items = [];
   items.push({ icon: 'terminal', label: '打开终端', onclick: 'fxSheetClose();fxTermOpen()' });
-  items.push({ icon: 'terminal', label: '执行脚本（选中 .sh）', onclick: 'fxSheetClose();fxExecSelected()' });
+  items.push({ icon: 'terminal', label: '执行脚本', onclick: 'fxSheetClose();fxExecSelected()' });
   if (FX.sel.size) {
     items.push({ icon: 'rename', label: '重命名', onclick: 'fxSheetClose();fxRenameSelected()' });
     items.push({ icon: 'info', label: '属性', onclick: 'fxSheetClose();fxPropsSelected()' });
