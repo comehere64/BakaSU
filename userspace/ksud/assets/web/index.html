@@ -1397,8 +1397,9 @@ body.fm-files .fx-bar { padding-left: 0; padding-right: 0; }
 }
 .fx-owner-row:last-child { border-bottom: 0; }
 .fx-owner-row:active { background: rgba(0,0,0,0.04); }
-.fx-owner-ico { flex: 0 0 auto; color: #8e8e93; display: flex; align-items: center; justify-content: center; }
-.fx-owner-appicon { width: 24px; height: 24px; border-radius: 6px; object-fit: contain; display: block; }
+.fx-owner-ico { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.05); color: #6e6e73; display: flex; align-items: center; justify-content: center; }
+.fx-owner-ico svg { width: 20px; height: 20px; }
+.fx-owner-appicon { width: 30px; height: 30px; border-radius: 8px; object-fit: contain; display: block; }
 .fx-owner-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .fx-owner-name {
   font-size: 15.5px; font-weight: 500; color: #1a1a1a;
@@ -7125,15 +7126,14 @@ function fxActorRows(list, isGroup, cur) {
     const primary = `${u.name || ('uid ' + u.id)} (${u.id})`;
     const sub = isGroup ? ('gid ' + u.id) : (u.label || u.package || (u.id < 10000 ? '系统' : '应用'));
     const q = [u.name, u.label, u.package, u.id].filter(Boolean).join(' ').toLowerCase();
-    // 应用图标只有在已安装应用页缓存过时才用，绝不在这里发起 N 个 icon 请求
-    // （每个 icon 都要读 APK，几十个并发就是那次「明显卡顿」的另一半原因）。
     const cachedIcon = (!isGroup && u.package && typeof FX_APPS !== 'undefined' && FX_APPS.icons)
       ? FX_APPS.icons.get(u.package) : null;
     const ico = cachedIcon
       ? `<img class="fx-owner-appicon" alt="" src="${cachedIcon}">`
       : icon(isGroup ? 'users' : 'phone', 20);
+    const pkgAttr = (!isGroup && u.package) ? ` data-pkg="${esc(u.package)}"` : '';
     return `<label class="fx-owner-row" data-q="${esc(q)}">
-      <span class="fx-owner-ico">${icon(isGroup ? 'users' : 'phone', 20)}</span>
+      <span class="fx-owner-ico"${pkgAttr}>${ico}</span>
       <span class="fx-owner-main">
         <span class="fx-owner-name">${esc(primary)}</span>
         <span class="fx-owner-sub">${esc(sub)}</span>
@@ -7141,6 +7141,45 @@ function fxActorRows(list, isGroup, cur) {
       <input type="radio" name="fxActorPick" value="${u.id}"${u.id === cur ? ' checked' : ''}>
     </label>`;
   }).join('');
+}
+
+/** 异步补应用图标：先用已缓存，缺的按 4 并发慢慢补，绝不阻塞弹窗打开。
+ *  读不到的（系统账号/无包名）就保留手机小图标。 */
+function fxLoadOwnerIcons(root) {
+  if (!root) return;
+  const boxes = [...root.querySelectorAll('.fx-owner-ico[data-pkg]')];
+  if (!boxes.length) return;
+  const cache = (typeof FX_APPS !== 'undefined' && FX_APPS.icons) ? FX_APPS.icons : null;
+  const paint = (box, url) => {
+    if (box && box.isConnected) box.innerHTML = `<img class="fx-owner-appicon" alt="" src="${url}">`;
+  };
+  boxes.forEach(box => {
+    const url = cache && cache.get(box.dataset.pkg);
+    if (url) paint(box, url);
+  });
+  if (!cache) return;
+  const pending = boxes.filter(b => !cache.get(b.dataset.pkg));
+  let i = 0, running = 0;
+  const pump = () => {
+    while (running < 4 && i < pending.length) {
+      const box = pending[i++];
+      const pkg = box.dataset.pkg;
+      if (!pkg || cache.has(pkg)) continue;
+      running++;
+      fetch(API_BASE + '/api/apps/icon?package=' + encodeURIComponent(pkg))
+        .then(r => (r.ok ? r.json() : null))
+        .then(d => {
+          if (d && d.success && d.icon) {
+            const url = 'data:' + (d.mime || 'image/png') + ';base64,' + d.icon;
+            cache.set(pkg, url);
+            paint(box, url);
+          }
+        })
+        .catch(() => {})
+        .finally(() => { running--; setTimeout(pump, 0); });
+    }
+  };
+  pump();
 }
 
 async function fxActorPicker(kind) {
@@ -7174,6 +7213,7 @@ async function fxActorPicker(kind) {
           row.style.display = (!q || (row.getAttribute('data-q') || '').includes(q)) ? '' : 'none';
         });
       });
+      fxLoadOwnerIcons(root);
     },
   });
 
@@ -7189,6 +7229,7 @@ async function fxActorPicker(kind) {
       return a.id - b.id;
     });
     el.innerHTML = fxActorRows(sorted, isGroup, cur);
+    fxLoadOwnerIcons(el);
   };
 
   let list = FX_ACTOR_CACHE[key];
