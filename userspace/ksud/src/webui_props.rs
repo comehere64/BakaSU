@@ -1317,7 +1317,12 @@ pub fn list_owners() -> Vec<OwnerEntry> {
     }
 
     map.into_iter()
-        .map(|(id, (name, label, package))| OwnerEntry { id, name, label, package })
+        .map(|(id, (name, label, package))| OwnerEntry {
+            id,
+            name,
+            label,
+            package,
+        })
         .collect()
 }
 
@@ -1346,7 +1351,12 @@ pub fn list_groups() -> Vec<OwnerEntry> {
     }
 
     map.into_iter()
-        .map(|(id, (name, label))| OwnerEntry { id, name, label, package: String::new() })
+        .map(|(id, (name, label))| OwnerEntry {
+            id,
+            name,
+            label,
+            package: String::new(),
+        })
         .collect()
 }
 

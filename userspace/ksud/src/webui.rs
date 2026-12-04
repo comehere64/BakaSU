@@ -1971,9 +1971,9 @@ pub fn apps_snapshot() -> Vec<(u32, String, String)> {
     apps_cached()
         .iter()
         .filter_map(|row| {
-            u32::try_from(row.uid).ok().map(|uid| {
-                (uid, row.package.clone(), row.label.clone())
-            })
+            u32::try_from(row.uid)
+                .ok()
+                .map(|uid| (uid, row.package.clone(), row.label.clone()))
         })
         .collect()
 }
