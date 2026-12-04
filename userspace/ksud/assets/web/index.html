@@ -1478,6 +1478,25 @@ body.fm-files .fx-bar { padding-left: 0; padding-right: 0; }
 .fx-diff-stat { margin-top: 8px; font-size: 12px; color: #9a9a9e; }
 .ace_marker-layer .ace-diff-del { background: rgba(255,95,86,0.28); }
 .ace_marker-layer .ace-diff-add { background: rgba(74,222,128,0.24); }
+
+/* ---------- 全屏代码编辑器（仿 MT）---------- */
+.fx-editor { position: fixed; inset: 0; z-index: 65; display: none; flex-direction: column; background: #1d1f21; color: #e8e8ea; padding-top: var(--safe-top); }
+.fx-editor.show { display: flex; }
+body.fx-editing { overflow: hidden; }
+.fx-ed-top { flex: 0 0 auto; height: 54px; display: flex; align-items: center; padding: 0 4px; border-bottom: 1px solid #333; }
+.fx-ed-actions { margin-left: auto; display: flex; align-items: center; }
+.fx-ed-btn { flex: 0 0 auto; width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 10px; background: transparent; color: #e8e8ea; font-family: inherit; cursor: pointer; }
+.fx-ed-btn:active { background: rgba(255,255,255,0.10); }
+.fx-ed-btn svg { width: 23px; height: 23px; }
+.fx-ed-status { flex: 0 0 auto; display: flex; justify-content: space-between; gap: 12px; padding: 5px 12px; font-size: 12.5px; color: #9a9a9e; background: #25282c; border-bottom: 1px solid #333; }
+.fx-ed-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-ed-pos { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.fx-ed-body { flex: 1 1 auto; min-height: 0; position: relative; }
+.fx-ed-body .ace_editor { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+.fx-ed-body .fx-ace-fallback { width: 100%; height: 100%; box-sizing: border-box; }
+.fx-ed-symbols { flex: 0 0 auto; display: flex; border-top: 1px solid #333; background: #25282c; padding-bottom: var(--safe-bottom); }
+.fx-ed-symbols button { flex: 1 1 0; height: 44px; border: 0; background: transparent; color: #d0d0d4; font-size: 17px; font-family: ui-monospace, Menlo, Consolas, monospace; cursor: pointer; }
+.fx-ed-symbols button:active { background: rgba(255,255,255,0.10); }
 .fx-ck-gear {
   position: absolute; top: 6px; right: 40px; width: 32px; height: 32px;
   border: 0; border-radius: 50%; background: transparent; color: #9a9a9e;
@@ -1980,6 +1999,7 @@ function switchPage(page) {
   document.body.classList.toggle('fm-files', page === 'files');
   fmSyncTopbar(page);
   if (page === 'settings') prefsLoad();
+  if (page !== 'files' && typeof fxEdClose === 'function') fxEdClose();
 }
 
 
@@ -5019,6 +5039,9 @@ loadSettings();
 // MT 风格文件管理器：图标表
 // 全部走 currentColor，跟着主题变量走，不写死颜色。
 const ICONS = {
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+  save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
   storage: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><circle cx="7" cy="7.5" r="1"/><circle cx="7" cy="16.5" r="1"/>',
   users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -5424,7 +5447,6 @@ let fxModalResolve = null;
 function fxModalClose(result) {
   const el = document.getElementById('fxModal');
   if (el) el.remove();
-  if (typeof fxDestroyAce === 'function') fxDestroyAce();
   if (typeof fxDestroyDiff === 'function') fxDestroyDiff();
   const r = fxModalResolve;
   fxModalResolve = null;
@@ -7480,20 +7502,15 @@ function fxOpenWithSheet(entry) {
 }
 
 // ===== 文本编辑 =====
-/* ===== Ace 编辑器（离线内联）===== */
+/* ===== Ace 编辑器（离线内联）· 全屏独立页（仿 MT）===== */
 let FX_ACE = null;
+let FX_ACE_FONT = 13;
+let FX_ED = null; // { path, readonly, editor, fallback }
+
 function fxDestroyAce() {
   if (FX_ACE) { try { FX_ACE.destroy(); } catch (e) {} FX_ACE = null; }
 }
-function fxAceValue() {
-  if (FX_ACE) { try { return FX_ACE.getValue(); } catch (e) {} }
-  const ta = document.getElementById('fxEditArea');
-  return ta ? ta.value : null;
-}
-function fxIsDarkTheme() {
-  const t = document.documentElement.getAttribute('data-theme');
-  return t === 'dark' || t === 'amoled';
-}
+function fxIsDarkTheme() { return true; }
 function fxAceModeFor(path) {
   try { const m = ace.require('ace/ext/modelist'); const g = m.getModeForPath(path || ''); if (g && g.mode) return g.mode; } catch (e) {}
   const ext = (String(path).match(/\.([^.\/]+)$/) || [])[1] || '';
@@ -7504,10 +7521,10 @@ function fxAceModeFor(path) {
   return map[ext.toLowerCase()] || 'ace/mode/text';
 }
 function fxMakeAce(host, path, text, readonly) {
-  ace.config.set('basePath', '');
+  try { ace.config.set('basePath', ''); } catch (e) {}
   try { ace.config.set('loadWorkerFromBlob', false); } catch (e) {}
   const ed = ace.edit(host);
-  // 编辑区底色固定深色，所以主题也必须固定深色，否则浅色主题下 textmate 黑字会压黑底看不见
+  // 底色固定深色，主题也固定深色（浅色主题下 textmate 黑字会看不见）
   ed.setTheme('ace/theme/tomorrow_night');
   try { ed.session.setMode(fxAceModeFor(path)); } catch (e) {}
   ed.setOptions({
@@ -7517,115 +7534,184 @@ function fxMakeAce(host, path, text, readonly) {
     enableTouchScroll: true, scrollPastEnd: 0.4, tooltipFollowsMouse: false,
     autoScrollEditorIntoView: true, behavioursEnabled: true,
   });
-  try { ed.session.setUseSoftTabs(true); ed.renderer.setPadding(10); ed.renderer.setScrollMargin(8, 8); } catch (e) {}
+  try { ed.session.setUseSoftTabs(true); ed.renderer.setPadding(8); ed.renderer.setScrollMargin(6, 6); } catch (e) {}
   ed.setValue(text == null ? '' : String(text), -1);
   ed.clearSelection();
   if (readonly) ed.setReadOnly(true);
   return ed;
 }
-function fxSetupAce(root, path, text, readonly) {
-  fxDestroyAce();
-  const host = root.querySelector('#fxAceHost');
-  try {
-    if (!window.ace) throw new Error('no ace');
-    const ed = fxMakeAce(host, path, text, !!readonly);
-    if (!readonly) ed.commands.addCommand({
-      name: 'fxSave', bindKey: { win: 'Ctrl-S', mac: 'Cmd-S' },
-      exec: () => { const btns = [...root.querySelectorAll('.fx-dlg-btn')]; const b = btns[btns.length - 1]; if (b) b.click(); },
-    });
-    ed.on('changeStatus', () => {
-      const info = root.querySelector('#fxAceInfo');
-      if (info) { const p = ed.getCursorPosition(); info.textContent = (p.row + 1) + ':' + (p.column + 1); }
-    });
-    FX_ACE = ed;
-    setTimeout(() => { try { ed.resize(true); } catch (e) {} }, 60);
-  } catch (e) {
-    if (host) host.innerHTML = '<textarea class="fx-ace-fallback" id="fxEditArea" spellcheck="false"></textarea>';
-    const ta = document.getElementById('fxEditArea');
-    if (ta) ta.value = text == null ? '' : String(text);
-  }
-}
 function fxAceFind() { if (FX_ACE) { FX_ACE.focus(); FX_ACE.execCommand('find'); } }
 function fxAceGoto() {
   if (!FX_ACE) return;
-  const n = prompt('跳转到第几行？');
-  const line = parseInt(n, 10);
+  const n = prompt('跳转到第几行？'); const line = parseInt(n, 10);
   if (line > 0) FX_ACE.gotoLine(line, 0, true);
 }
-function fxAceWrap(btn) {
+function fxAceWrap() {
   if (!FX_ACE) return;
   const on = !FX_ACE.session.getUseWrapMode();
   FX_ACE.session.setUseWrapMode(on);
-  if (btn) btn.textContent = on ? '取消换行' : '自动换行';
+  fxToast(on ? '自动换行：开' : '自动换行：关');
 }
-let FX_ACE_FONT = 13;
 function fxAceFont(delta) {
   if (!FX_ACE) return;
-  FX_ACE_FONT = Math.max(10, Math.min(24, FX_ACE_FONT + delta));
+  FX_ACE_FONT = Math.max(10, Math.min(26, FX_ACE_FONT + delta));
   try { FX_ACE.setFontSize(FX_ACE_FONT + 'px'); FX_ACE.resize(true); } catch (e) {}
+  fxToast('字号 ' + FX_ACE_FONT);
 }
 
-async function fxEditFile(path) {
-  let text = '';
-  try {
-    const res = await fxApi('/api/fs/read?path=' + encodeURIComponent(path));
-    text = typeof res === 'string' ? res : (res && res.content) || '';
-  } catch (e) { fxToast('读取失败：' + e.message); return; }
+const FX_ED_HTML = `
+  <div class="fx-ed-top">
+    <button class="fx-ed-btn" type="button" onclick="fxEdMenu()" aria-label="菜单">${icon('menu', 24)}</button>
+    <div class="fx-ed-actions">
+      <button class="fx-ed-btn" type="button" onclick="fxEdUndo()" aria-label="撤销">${icon('undo', 22)}</button>
+      <button class="fx-ed-btn" type="button" onclick="fxEdRedo()" aria-label="重做">${icon('redo', 22)}</button>
+      <button class="fx-ed-btn" type="button" onclick="fxEdSave()" aria-label="保存">${icon('save', 22)}</button>
+      <button class="fx-ed-btn" type="button" onclick="fxEdEdit()" aria-label="编辑">${icon('rename', 22)}</button>
+      <button class="fx-ed-btn" type="button" onclick="fxEdMore()" aria-label="更多">${icon('more', 22)}</button>
+    </div>
+  </div>
+  <div class="fx-ed-status"><span class="fx-ed-name" id="fxEdName"></span><span class="fx-ed-pos" id="fxEdPos">1:1  UTF-8</span></div>
+  <div class="fx-ed-body" id="fxEdBody"></div>
+  <div class="fx-ed-symbols">
+    <button type="button" onclick="fxEdIns('→')">→</button>
+    <button type="button" onclick="fxEdIns('/')">/</button>
+    <button type="button" onclick="fxEdIns('+')">+</button>
+    <button type="button" onclick="fxEdIns('-')">-</button>
+    <button type="button" onclick="fxEdIns('*')">*</button>
+    <button type="button" onclick="fxEdIns('=')">=</button>
+    <button type="button" onclick="fxEdIns('&lt;')">&lt;</button>
+  </div>`;
 
-  fxModal({
-    title: path.split('/').pop(),
-    wide: true,
-    body: `<div class="fx-ace-tools">
-        <button class="fx-ace-tb" type="button" onclick="fxAceFind()">查找</button>
-        <button class="fx-ace-tb" type="button" onclick="fxAceGoto()">跳转行</button>
-        <button class="fx-ace-tb" type="button" onclick="fxAceWrap(this)">取消换行</button>
-        <button class="fx-ace-tb" type="button" onclick="fxAceFont(-1)">A−</button>
-        <button class="fx-ace-tb" type="button" onclick="fxAceFont(1)">A+</button>
-        <span class="fx-ace-info" id="fxAceInfo">1:1</span>
-      </div>
-      <div class="fx-ace-host" id="fxAceHost"></div>`,
-    buttons: [
-      { label: '取消', value: null },
-      { label: '保存', value: 'ok', primary: true, onClick: () => save() },
-    ],
-    onOpen: root => { fxSetupAce(root, path, text, false); },
-  });
-
-  async function save() {
-    const v = fxAceValue();
-    if (v === null) return false;
-    try {
-      await fxPostJSON('/api/fs/write', { path, content: v });
-      fxToast('已保存');
-      fxLoad(FX.active);
-      return true;
-    } catch (e) { fxToast('保存失败：' + e.message); return false; }
+function fxEnsureEditor() {
+  let el = document.getElementById('fxEditor');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'fxEditor'; el.className = 'fx-editor';
+    el.innerHTML = FX_ED_HTML;
+    document.body.appendChild(el);
+  }
+  return el;
+}
+function fxEdStatus() {
+  const pos = document.getElementById('fxEdPos');
+  if (!pos) return;
+  if (FX_ACE) {
+    const p = FX_ACE.getCursorPosition();
+    pos.textContent = (p.row + 1) + ':' + (p.column + 1) + '  UTF-8';
+  } else if (FX_ED && FX_ED.fallback) {
+    const ta = FX_ED.fallback;
+    const before = ta.value.slice(0, ta.selectionStart || 0).split('\n');
+    pos.textContent = before.length + ':' + (before[before.length - 1].length + 1) + '  UTF-8';
   }
 }
-
-/* 只读查看：日志/脚本等内容用 Ace 只读打开，支持查找/跳转/换行。 */
-async function fxViewFile(path) {
+async function fxEditorOpen(path, readonly) {
   let text = '';
   try {
     const res = await fxApi('/api/fs/read?path=' + encodeURIComponent(path));
     text = typeof res === 'string' ? res : (res && res.content) || '';
   } catch (e) { fxToast('读取失败：' + e.message); return; }
-  fxModal({
-    title: path.split('/').pop() + '（只读）',
-    wide: true,
-    body: `<div class="fx-ace-tools">
-        <button class="fx-ace-tb" type="button" onclick="fxAceFind()">查找</button>
-        <button class="fx-ace-tb" type="button" onclick="fxAceGoto()">跳转行</button>
-        <button class="fx-ace-tb" type="button" onclick="fxAceWrap(this)">取消换行</button>
-        <button class="fx-ace-tb" type="button" onclick="fxAceFont(-1)">A−</button>
-        <button class="fx-ace-tb" type="button" onclick="fxAceFont(1)">A+</button>
-        <span class="fx-ace-info" id="fxAceInfo">1:1</span>
-      </div>
-      <div class="fx-ace-host" id="fxAceHost"></div>`,
-    buttons: [{ label: '关闭', value: true, primary: true }],
-    onOpen: root => { fxSetupAce(root, path, text, true); },
-  });
+  const el = fxEnsureEditor();
+  FX_ED = { path, readonly: !!readonly, editor: null, fallback: null };
+  const nameEl = document.getElementById('fxEdName');
+  if (nameEl) nameEl.textContent = path.split('/').pop();
+  const body = document.getElementById('fxEdBody');
+  body.innerHTML = '';
+  el.classList.add('show');
+  document.body.classList.add('fx-editing');
+  try {
+    if (!window.ace) throw new Error('no ace');
+    const ed = fxMakeAce(body, path, text, !!readonly);
+    FX_ACE = ed; FX_ED.editor = ed;
+    ed.on('changeStatus', fxEdStatus);
+    fxEdStatus();
+    setTimeout(() => { try { ed.resize(true); } catch (e) {} }, 60);
+    if (!readonly) ed.focus();
+  } catch (e) {
+    body.innerHTML = '<textarea class="fx-ace-fallback" id="fxEditArea" spellcheck="false"></textarea>';
+    const ta = document.getElementById('fxEditArea');
+    if (ta) { ta.value = text; ta.addEventListener('input', fxEdStatus); ta.addEventListener('keyup', fxEdStatus); ta.addEventListener('click', fxEdStatus); }
+    FX_ED.fallback = ta;
+    fxEdStatus();
+  }
 }
+function fxEdClose() {
+  const el = document.getElementById('fxEditor');
+  if (el) el.classList.remove('show');
+  document.body.classList.remove('fx-editing');
+  fxDestroyAce();
+  const body = document.getElementById('fxEdBody');
+  if (body) body.innerHTML = '';
+  FX_ED = null;
+}
+async function fxEdSave() {
+  if (!FX_ED) return false;
+  if (FX_ED.readonly) { fxToast('只读模式，不能保存'); return false; }
+  const v = FX_ACE ? FX_ACE.getValue() : (FX_ED.fallback ? FX_ED.fallback.value : null);
+  if (v === null) return false;
+  try {
+    await fxPostJSON('/api/fs/write', { path: FX_ED.path, content: v });
+    fxToast('已保存');
+    fxLoad(FX.active);
+    return true;
+  } catch (e) { fxToast('保存失败：' + e.message); return false; }
+}
+function fxEdUndo() { if (FX_ACE) { FX_ACE.undo(); FX_ACE.focus(); } else if (FX_ED && FX_ED.fallback) document.execCommand('undo'); }
+function fxEdRedo() { if (FX_ACE) { FX_ACE.redo(); FX_ACE.focus(); } else if (FX_ED && FX_ED.fallback) document.execCommand('redo'); }
+function fxEdEdit() {
+  if (FX_ACE) { try { FX_ACE.focus(); } catch (e) {} }
+  else if (FX_ED && FX_ED.fallback) FX_ED.fallback.focus();
+}
+function fxEdIns(ch) {
+  if (!FX_ED) return;
+  if (FX_ACE) { FX_ACE.insert(ch); FX_ACE.focus(); fxEdStatus(); }
+  else if (FX_ED.fallback) {
+    const ta = FX_ED.fallback, a = ta.selectionStart, b = ta.selectionEnd;
+    ta.value = ta.value.slice(0, a) + ch + ta.value.slice(b);
+    ta.selectionStart = ta.selectionEnd = a + ch.length;
+    ta.focus(); fxEdStatus();
+  }
+}
+function fxEdToggleWrap() { fxAceWrap(); }
+function fxEdToggleReadonly() {
+  if (!FX_ED) return;
+  FX_ED.readonly = !FX_ED.readonly;
+  if (FX_ACE) try { FX_ACE.setReadOnly(FX_ED.readonly); } catch (e) {}
+  fxToast(FX_ED.readonly ? '已切换为只读' : '已切换为可编辑');
+}
+async function fxEdReload() {
+  if (!FX_ED) return;
+  try {
+    const res = await fxApi('/api/fs/read?path=' + encodeURIComponent(FX_ED.path));
+    const text = typeof res === 'string' ? res : (res && res.content) || '';
+    if (FX_ACE) { FX_ACE.setValue(text, -1); FX_ACE.clearSelection(); }
+    else if (FX_ED.fallback) FX_ED.fallback.value = text;
+    fxToast('已重新加载');
+  } catch (e) { fxToast('重新加载失败：' + e.message); }
+}
+function fxEdMenu() {
+  const items = [];
+  if (!FX_ED || !FX_ED.readonly) items.push({ icon: 'save', label: '保存', onclick: 'fxSheetClose();fxEdSave()' });
+  items.push({ icon: 'search', label: '查找', onclick: 'fxSheetClose();fxAceFind()' });
+  items.push({ icon: 'text', label: '跳转行', onclick: 'fxSheetClose();fxAceGoto()' });
+  items.push({ icon: 'view', label: '自动换行', onclick: 'fxSheetClose();fxEdToggleWrap()' });
+  items.push({ icon: 'rename', label: '字号 +', onclick: 'fxSheetClose();fxAceFont(1)' });
+  items.push({ icon: 'rename', label: '字号 −', onclick: 'fxSheetClose();fxAceFont(-1)' });
+  items.push({ icon: 'eye', label: FX_ED && FX_ED.readonly ? '切换为可编辑' : '切换为只读', onclick: 'fxSheetClose();fxEdToggleReadonly()' });
+  items.push({ icon: 'refresh', label: '重新加载', onclick: 'fxSheetClose();fxEdReload()' });
+  items.push({ icon: 'exit', label: '关闭编辑器', danger: true, onclick: 'fxSheetClose();fxEdClose()' });
+  fxSheet(sheetHTML({ title: FX_ED ? FX_ED.path.split('/').pop() : '编辑器', items, side: 'left' }));
+}
+function fxEdMore() {
+  const items = [
+    { icon: 'info', label: '文件路径', sub: FX_ED ? FX_ED.path : '', onclick: 'fxSheetClose()' },
+    { icon: 'refresh', label: '重新加载', onclick: 'fxSheetClose();fxEdReload()' },
+    { icon: 'exit', label: '关闭编辑器', danger: true, onclick: 'fxSheetClose();fxEdClose()' },
+  ];
+  fxSheet(sheetHTML({ title: '更多', items }));
+}
+
+async function fxEditFile(path) { return fxEditorOpen(path, false); }
+async function fxViewFile(path) { return fxEditorOpen(path, true); }
 
 // ===== 预览（图片 / 视频 / 音频）=====
 function fxPreview(path, kind) {
