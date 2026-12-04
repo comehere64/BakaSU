@@ -6105,7 +6105,8 @@ function fxOnRowClick(ev, paneIndex) {
 
   // MT 的默认行为：按类型直接打开；文本类直接进编辑器，图片视频直接预览
   const nm = entry.name || '';
-  if (/\.(txt|log|md|json|xml|conf|cfg|ini|prop|yml|yaml|sh|rc|toml)$/i.test(nm)) {
+  if (/\.log$/i.test(nm)) { fxViewFile(entry.path); return; }
+  if (/\.(txt|md|json|xml|conf|cfg|ini|prop|yml|yaml|sh|rc|toml)$/i.test(nm)) {
     fxEditFile(entry.path); return;
   }
   if (/\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i.test(nm)) { fxPreview(entry.path, 'image'); return; }
@@ -6254,6 +6255,7 @@ function fxItemSheet(entry, paneIndex) {
   const items = [
     { icon: 'open', label: isDir ? '打开' : '用默认方式打开', onclick: 'fxSheetClose();fxOpenDefault()' },
     { icon: 'tool', label: '打开方式…', onclick: 'fxSheetClose();fxOpenWithSelected()' },
+    { icon: 'text', label: '只读查看', onclick: 'fxSheetClose();fxViewFile(' + jsq(entry.path) + ')' },
     { icon: 'copy', label: '复制' + arrow + '对侧', onclick: 'fxSheetClose();fxTransferToOther(false)' },
     { icon: 'cut',  label: '移动' + arrow + '对侧', onclick: 'fxSheetClose();fxTransferToOther(true)' },
     { icon: 'rename', label: '重命名', onclick: 'fxSheetClose();fxRenameSelected()' },
@@ -7517,13 +7519,13 @@ function fxMakeAce(host, path, text, readonly) {
   if (readonly) ed.setReadOnly(true);
   return ed;
 }
-function fxSetupAce(root, path, text) {
+function fxSetupAce(root, path, text, readonly) {
   fxDestroyAce();
   const host = root.querySelector('#fxAceHost');
   try {
     if (!window.ace) throw new Error('no ace');
-    const ed = fxMakeAce(host, path, text, false);
-    ed.commands.addCommand({
+    const ed = fxMakeAce(host, path, text, !!readonly);
+    if (!readonly) ed.commands.addCommand({
       name: 'fxSave', bindKey: { win: 'Ctrl-S', mac: 'Cmd-S' },
       exec: () => { const btns = [...root.querySelectorAll('.fx-dlg-btn')]; const b = btns[btns.length - 1]; if (b) b.click(); },
     });
@@ -7574,7 +7576,7 @@ async function fxEditFile(path) {
       { label: '取消', value: null },
       { label: '保存', value: 'ok', primary: true, onClick: () => save() },
     ],
-    onOpen: root => { fxSetupAce(root, path, text); },
+    onOpen: root => { fxSetupAce(root, path, text, false); },
   });
 
   async function save() {
@@ -7587,6 +7589,28 @@ async function fxEditFile(path) {
       return true;
     } catch (e) { fxToast('保存失败：' + e.message); return false; }
   }
+}
+
+/* 只读查看：日志/脚本等内容用 Ace 只读打开，支持查找/跳转/换行。 */
+async function fxViewFile(path) {
+  let text = '';
+  try {
+    const res = await fxApi('/api/fs/read?path=' + encodeURIComponent(path));
+    text = typeof res === 'string' ? res : (res && res.content) || '';
+  } catch (e) { fxToast('读取失败：' + e.message); return; }
+  fxModal({
+    title: path.split('/').pop() + '（只读）',
+    wide: true,
+    body: `<div class="fx-ace-tools">
+        <button class="fx-ace-tb" type="button" onclick="fxAceFind()">查找</button>
+        <button class="fx-ace-tb" type="button" onclick="fxAceGoto()">跳转行</button>
+        <button class="fx-ace-tb" type="button" onclick="fxAceWrap(this)">自动换行</button>
+        <span class="fx-ace-info" id="fxAceInfo">1:1</span>
+      </div>
+      <div class="fx-ace-host" id="fxAceHost"></div>`,
+    buttons: [{ label: '关闭', value: true, primary: true }],
+    onOpen: root => { fxSetupAce(root, path, text, true); },
+  });
 }
 
 // ===== 预览（图片 / 视频 / 音频）=====
