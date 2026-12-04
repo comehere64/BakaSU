@@ -11,7 +11,7 @@
 // 无条件编译的），那里的辅助函数自然没人调用，别让 dead_code 刷屏。
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 
-use anyhow::{Context, Result, bail};
+use anyhow::{bail, Context, Result};
 use serde::Serialize;
 
 // 属性页是纯展示用的数据载体，字段多、bool 多是它的本质，不是设计问题。
@@ -1043,12 +1043,15 @@ pub struct Checksums {
 /// 单趟读盘，同时算出 MD5 / SHA1 / SHA256 / CRC32。
 /// 不按平台裁剪：这里只用 std 文件 IO，结构上跟着 `hash_file` 走同一条读盘路径。
 fn collect_files_sorted(root: &std::path::Path, out: &mut Vec<std::path::PathBuf>) -> Result<()> {
-    std::fs::read_dir(root).with_context(|| format!("读取目录 {} 失败", root.display()))?
+    std::fs::read_dir(root)
+        .with_context(|| format!("读取目录 {} 失败", root.display()))?
         .for_each(|ent| {
             if let Ok(ent) = ent {
                 let p = ent.path();
                 match ent.file_type() {
-                    Ok(ft) if ft.is_dir() => { let _ = collect_files_sorted(&p, out); }
+                    Ok(ft) if ft.is_dir() => {
+                        let _ = collect_files_sorted(&p, out);
+                    }
                     Ok(ft) if ft.is_file() => out.push(p),
                     _ => {}
                 }
@@ -1089,14 +1092,20 @@ pub fn checksums(path: &str) -> Result<Checksums> {
         collect_files_sorted(root, &mut list)?;
         list.sort();
         for file in list {
-            let rel = file.strip_prefix(root).unwrap_or(&file).to_string_lossy().to_string();
+            let rel = file
+                .strip_prefix(root)
+                .unwrap_or(&file)
+                .to_string_lossy()
+                .to_string();
             feed(rel.as_bytes());
             feed(&[0u8]);
             let mut f = std::fs::File::open(&file)
                 .with_context(|| format!("打开 {} 失败", file.display()))?;
             loop {
                 let n = f.read(&mut buf)?;
-                if n == 0 { break; }
+                if n == 0 {
+                    break;
+                }
                 total += n as u64;
                 feed(&buf[..n]);
             }
@@ -1106,7 +1115,9 @@ pub fn checksums(path: &str) -> Result<Checksums> {
         let mut file = std::fs::File::open(root).with_context(|| format!("打开 {path} 失败"))?;
         loop {
             let read = file.read(&mut buf)?;
-            if read == 0 { break; }
+            if read == 0 {
+                break;
+            }
             total += read as u64;
             feed(&buf[..read]);
         }

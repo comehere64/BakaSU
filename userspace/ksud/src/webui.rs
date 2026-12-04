@@ -3,11 +3,11 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicU8, AtomicU16, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU16, AtomicU64, AtomicU8, Ordering};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{bail, Context, Result};
 use pinyin::ToPinyin;
 use serde::Serialize;
 
@@ -1643,7 +1643,11 @@ fn get_system_info() -> Result<HashMap<String, serde_json::Value>> {
 
         let seccomp = if std::path::Path::new("/proc/sys/kernel/seccomp/actions_avail").exists() {
             if let Ok(content) = std::fs::read_to_string("/proc/sys/kernel/seccomp/actions_avail") {
-                if content.trim().is_empty() { "0" } else { "2" }
+                if content.trim().is_empty() {
+                    "0"
+                } else {
+                    "2"
+                }
             } else {
                 "2"
             }
@@ -2370,13 +2374,15 @@ fn handle_request(stream: &mut TcpStream, req: &HttpRequest, peer: Option<u32>) 
             Err(e) => error_response(stream, 400, &format!("{e:#}")),
         },
 
-        ("GET", "/api/fs/compare") => match (require_param(req, "path1"), require_param(req, "path2")) {
-            (Ok(a), Ok(b)) => match crate::webui_props::compare_targets(&a, &b) {
-                Ok(r) => json_response(stream, &ApiResponse::ok(r)),
-                Err(e) => error_response(stream, 500, &format!("{e:#}")),
-            },
-            _ => error_response(stream, 400, "path1 和 path2 都必须提供"),
-        },
+        ("GET", "/api/fs/compare") => {
+            match (require_param(req, "path1"), require_param(req, "path2")) {
+                (Ok(a), Ok(b)) => match crate::webui_props::compare_targets(&a, &b) {
+                    Ok(r) => json_response(stream, &ApiResponse::ok(r)),
+                    Err(e) => error_response(stream, 500, &format!("{e:#}")),
+                },
+                _ => error_response(stream, 400, "path1 和 path2 都必须提供"),
+            }
+        }
 
         ("GET", "/api/fs/hash") => match (require_param(req, "path"), require_param(req, "algo")) {
             (Ok(path), Ok(algo)) => match crate::webui_props::hash_file(&path, &algo) {
