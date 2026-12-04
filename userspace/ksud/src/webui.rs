@@ -1964,18 +1964,58 @@ const APPS_CACHE_TTL: Duration = Duration::from_secs(180);
 static APPS_CACHE: std::sync::Mutex<Option<(std::time::Instant, std::sync::Arc<Vec<AppRow>>)>> =
     std::sync::Mutex::new(None);
 
-#[cfg(target_os = "android")]
-/// (uid, 包名, 应用名) —— 属性页选「所有者」时要显示应用图标/应用名，和 MT 一样。
+/// (uid, 包名, 应用名) —— 属性页选「所有者」时要显示应用名，和 MT 一样。
+///
+/// 这里**不再走 apps_cached()/collect_apps()**：后者会为每个 APK 读 manifest 取
+/// versionName、还要算拼音，上百个应用要好几百毫秒到数秒，是「每次打开所有者和
+/// 用户组都明显卡顿」的根源。改为直接读 /data/system/packages.list（一次文件读，
+/// 毫秒级）+ 复用 app_labels.cache 里的中文名；拿不到名字就退回包名，不影响使用。
 #[cfg(target_os = "android")]
 pub fn apps_snapshot() -> Vec<(u32, String, String)> {
-    apps_cached()
-        .iter()
-        .filter_map(|row| {
-            u32::try_from(row.uid)
-                .ok()
-                .map(|uid| (uid, row.package.clone(), row.label.clone()))
-        })
-        .collect()
+    use std::collections::HashMap;
+
+    let mut labels: HashMap<String, String> = HashMap::new();
+    let cache_path = format!("{}/app_labels.cache", crate::defs::WORKING_DIR);
+    if let Ok(text) = std::fs::read_to_string(&cache_path) {
+        let mut lines = text.lines();
+        let _ = lines.next(); // 第一行是缓存 key
+        for line in lines {
+            if let Some((pkg, label)) = line.split_once('\t')
+                && !pkg.is_empty()
+            {
+                labels.insert(pkg.to_string(), label.to_string());
+            }
+        }
+    }
+
+    let mut out: Vec<(u32, String, String)> = Vec::new();
+    if let Ok(text) = std::fs::read_to_string("/data/system/packages.list") {
+        for line in text.lines() {
+            let mut f = line.split_whitespace();
+            let (Some(pkg), Some(uid)) = (f.next(), f.next()) else {
+                continue;
+            };
+            let Ok(uid) = uid.parse::<u32>() else { continue };
+            let label = labels
+                .get(pkg)
+                .cloned()
+                .unwrap_or_else(|| pkg.to_string());
+            out.push((uid, pkg.to_string(), label));
+        }
+    }
+
+    if out.is_empty() {
+        for (pkg, _apk, uid, _vc) in parse_pm_lines(&pm_query(&["-U"])) {
+            if uid >= 0 {
+                let label = labels
+                    .get(&pkg)
+                    .cloned()
+                    .unwrap_or_else(|| pkg.clone());
+                out.push((uid as u32, pkg, label));
+            }
+        }
+    }
+    out
 }
 
 #[cfg(not(target_os = "android"))]
