@@ -5,8 +5,8 @@
 MT 管理器的使用习惯：双栏浏览、长按多选、复制/移动、压缩解压、属性/权限/所有者、
 已安装应用、存储空间、终端等。
 
-- **软件版本：`v4.2.0-rc3`（versionCode `35288`）** —— 与官方 BakaSU 的 `v4.2.0-rc3` 对齐。
-- **内核模块版本：`35288`（tag `v4.2.0-rc3`）** —— 与官方对齐，避免“管理器比内核新”的提示。
+- **软件版本：`v4.2.0-rc3`（versionCode `35305`）** —— 与官方 BakaSU 的 `v4.2.0-rc3` 对齐。
+- **内核模块版本：`35305`（tag `v4.2.0-rc3`）** —— 与官方对齐，避免“管理器比内核新”的提示。
 - 分支上额外的功能提交**不再把版本号顶高**（官方原先用 `git rev-list` 计数推算版本）。
 
 ## 管理器功能
@@ -53,7 +53,7 @@ uapi/                   # 内核与用户态接口
 3. 网页端：修改 `userspace/ksud/assets/web/index.html`，随 ksud 一起编译进 `libksud.so`
 
 ## 说明
-- 版本号在 `manager/build.gradle.kts` 与 `kernel/Kbuild` 中固定为官方 `v4.2.0-rc3 / 35288`；
+- 版本号在 `manager/build.gradle.kts` 与 `kernel/Kbuild` 中固定为官方 `v4.2.0-rc3 / 35305`；
   CI 可用 `-PKSU_VERSION_CODE` / `-PKSU_VERSION_NAME` 覆盖。
 - 旧版 `fm*` 文件管理器代码保留仅为兼容模块安装“选文件”等入口，新界面使用 `fx*` 实现。
 - WebUI 需要 root 权限执行文件系统写操作（尤其 `/data` 下）。
