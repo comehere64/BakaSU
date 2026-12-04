@@ -3,11 +3,11 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicU16, AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU16, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use pinyin::ToPinyin;
 use serde::Serialize;
 
@@ -1643,11 +1643,7 @@ fn get_system_info() -> Result<HashMap<String, serde_json::Value>> {
 
         let seccomp = if std::path::Path::new("/proc/sys/kernel/seccomp/actions_avail").exists() {
             if let Ok(content) = std::fs::read_to_string("/proc/sys/kernel/seccomp/actions_avail") {
-                if content.trim().is_empty() {
-                    "0"
-                } else {
-                    "2"
-                }
+                if content.trim().is_empty() { "0" } else { "2" }
             } else {
                 "2"
             }

@@ -11,7 +11,7 @@
 // 无条件编译的），那里的辅助函数自然没人调用，别让 dead_code 刷屏。
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
 // 属性页是纯展示用的数据载体，字段多、bool 多是它的本质，不是设计问题。
