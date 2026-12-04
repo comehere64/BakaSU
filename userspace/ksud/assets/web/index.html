@@ -1465,9 +1465,9 @@ body.fm-files .fx-bar { padding-left: 0; padding-right: 0; }
 .fx-ace-tb { min-height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: rgba(255,255,255,0.10); color: #e8e8ea; font-size: 12px; font-family: inherit; cursor: pointer; }
 .fx-ace-tb:active { background: rgba(255,255,255,0.2); }
 .fx-ace-info { margin-left: auto; font-size: 11px; color: #9a9a9e; font-variant-numeric: tabular-nums; }
-.fx-ace-host { width: 100%; height: 56vh; border-radius: 8px; overflow: hidden; background: #1e1e1e; }
+.fx-ace-host { width: 100%; height: 62vh; border-radius: 8px; overflow: hidden; background: #1d1f21; }
 .fx-ace-host .ace_editor { height: 100% !important; width: 100% !important; }
-.fx-ace-fallback { width: 100%; height: 56vh; resize: none; border: 0; border-radius: 8px; padding: 10px; background: #1e1e1e; color: #e8e8ea; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; box-sizing: border-box; }
+.fx-ace-fallback { width: 100%; height: 62vh; resize: none; border: 0; border-radius: 8px; padding: 10px; background: #1e1e1e; color: #e8e8ea; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; box-sizing: border-box; }
 .fx-diff-top { font-size: 14px; font-weight: 600; padding: 8px 10px; border-radius: 8px; margin-bottom: 8px; background: rgba(255,95,86,0.15); color: #ff6b6b; }
 .fx-diff-top.same { background: rgba(74,222,128,0.15); color: #4ade80; }
 .fx-diff { display: flex; gap: 8px; height: 54vh; }
@@ -7507,13 +7507,17 @@ function fxMakeAce(host, path, text, readonly) {
   ace.config.set('basePath', '');
   try { ace.config.set('loadWorkerFromBlob', false); } catch (e) {}
   const ed = ace.edit(host);
-  ed.setTheme(fxIsDarkTheme() ? 'ace/theme/tomorrow_night' : 'ace/theme/textmate');
+  // 编辑区底色固定深色，所以主题也必须固定深色，否则浅色主题下 textmate 黑字会压黑底看不见
+  ed.setTheme('ace/theme/tomorrow_night');
   try { ed.session.setMode(fxAceModeFor(path)); } catch (e) {}
   ed.setOptions({
-    fontSize: '12px', showPrintMargin: false, useWorker: false, tabSize: 2,
-    wrap: false, showFoldWidgets: true, displayIndentGuides: true,
+    fontSize: '13px', showPrintMargin: false, useWorker: false, tabSize: 2,
+    wrap: true, showFoldWidgets: true, displayIndentGuides: true,
     highlightActiveLine: !readonly, showGutter: true,
+    enableTouchScroll: true, scrollPastEnd: 0.4, tooltipFollowsMouse: false,
+    autoScrollEditorIntoView: true, behavioursEnabled: true,
   });
+  try { ed.session.setUseSoftTabs(true); ed.renderer.setPadding(10); ed.renderer.setScrollMargin(8, 8); } catch (e) {}
   ed.setValue(text == null ? '' : String(text), -1);
   ed.clearSelection();
   if (readonly) ed.setReadOnly(true);
@@ -7554,6 +7558,12 @@ function fxAceWrap(btn) {
   FX_ACE.session.setUseWrapMode(on);
   if (btn) btn.textContent = on ? '取消换行' : '自动换行';
 }
+let FX_ACE_FONT = 13;
+function fxAceFont(delta) {
+  if (!FX_ACE) return;
+  FX_ACE_FONT = Math.max(10, Math.min(24, FX_ACE_FONT + delta));
+  try { FX_ACE.setFontSize(FX_ACE_FONT + 'px'); FX_ACE.resize(true); } catch (e) {}
+}
 
 async function fxEditFile(path) {
   let text = '';
@@ -7568,7 +7578,9 @@ async function fxEditFile(path) {
     body: `<div class="fx-ace-tools">
         <button class="fx-ace-tb" type="button" onclick="fxAceFind()">查找</button>
         <button class="fx-ace-tb" type="button" onclick="fxAceGoto()">跳转行</button>
-        <button class="fx-ace-tb" type="button" onclick="fxAceWrap(this)">自动换行</button>
+        <button class="fx-ace-tb" type="button" onclick="fxAceWrap(this)">取消换行</button>
+        <button class="fx-ace-tb" type="button" onclick="fxAceFont(-1)">A−</button>
+        <button class="fx-ace-tb" type="button" onclick="fxAceFont(1)">A+</button>
         <span class="fx-ace-info" id="fxAceInfo">1:1</span>
       </div>
       <div class="fx-ace-host" id="fxAceHost"></div>`,
@@ -7604,7 +7616,9 @@ async function fxViewFile(path) {
     body: `<div class="fx-ace-tools">
         <button class="fx-ace-tb" type="button" onclick="fxAceFind()">查找</button>
         <button class="fx-ace-tb" type="button" onclick="fxAceGoto()">跳转行</button>
-        <button class="fx-ace-tb" type="button" onclick="fxAceWrap(this)">自动换行</button>
+        <button class="fx-ace-tb" type="button" onclick="fxAceWrap(this)">取消换行</button>
+        <button class="fx-ace-tb" type="button" onclick="fxAceFont(-1)">A−</button>
+        <button class="fx-ace-tb" type="button" onclick="fxAceFont(1)">A+</button>
         <span class="fx-ace-info" id="fxAceInfo">1:1</span>
       </div>
       <div class="fx-ace-host" id="fxAceHost"></div>`,
