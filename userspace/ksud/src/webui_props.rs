@@ -1032,35 +1032,87 @@ pub struct Checksums {
     pub sha256: String,
     pub crc32: String,
     pub size: u64,
+    /// 目录校验时的文件数；单文件为 1
+    #[serde(default)]
+    pub files: u64,
+    /// 是否是文件夹（前端据此显示「N 个文件」）
+    #[serde(default)]
+    pub is_dir: bool,
 }
 
 /// 单趟读盘，同时算出 MD5 / SHA1 / SHA256 / CRC32。
 /// 不按平台裁剪：这里只用 std 文件 IO，结构上跟着 `hash_file` 走同一条读盘路径。
+fn collect_files_sorted(root: &std::path::Path, out: &mut Vec<std::path::PathBuf>) -> Result<()> {
+    std::fs::read_dir(root).with_context(|| format!("读取目录 {} 失败", root.display()))?
+        .for_each(|ent| {
+            if let Ok(ent) = ent {
+                let p = ent.path();
+                match ent.file_type() {
+                    Ok(ft) if ft.is_dir() => { let _ = collect_files_sorted(&p, out); }
+                    Ok(ft) if ft.is_file() => out.push(p),
+                    _ => {}
+                }
+            }
+        });
+    Ok(())
+}
+
+/// 单趟读盘，同时算出 MD5 / SHA1 / SHA256 / CRC32。
+/// 文件夹：递归按相对路径排序，把「相对路径 + \0 + 文件内容」依次喂进哈希，
+/// 得到整棵目录的聚合哈希（同内容同结构结果一致）。
 pub fn checksums(path: &str) -> Result<Checksums> {
     use sha1::Digest as _;
     use std::io::Read;
+    use std::path::Path;
 
-    let mut file = std::fs::File::open(path).with_context(|| format!("打开 {path} 失败"))?;
-    let mut buf = vec![0u8; 1 << 20];
+    let root = Path::new(path);
+    let meta = std::fs::metadata(root).with_context(|| format!("读取属性 {path} 失败"))?;
+    let is_dir = meta.is_dir();
 
     let mut md5_hasher = md5::Md5::new();
     let mut sha1_hasher = sha1::Sha1::new();
     let mut sha256_hasher = sha256_stream::Sha256::new();
     let mut crc = crc32::Crc32::new();
     let mut total = 0u64;
+    let mut files = 0u64;
+    let mut buf = vec![0u8; 1 << 20];
 
-    loop {
-        let read = file.read(&mut buf)?;
-        if read == 0 {
-            break;
+    let mut feed = |data: &[u8]| {
+        md5_hasher.update(data);
+        sha1_hasher.update(data);
+        sha256_hasher.update(data);
+        crc.update(data);
+    };
+
+    if is_dir {
+        let mut list = Vec::new();
+        collect_files_sorted(root, &mut list)?;
+        list.sort();
+        for file in list {
+            let rel = file.strip_prefix(root).unwrap_or(&file).to_string_lossy().to_string();
+            feed(rel.as_bytes());
+            feed(&[0u8]);
+            let mut f = std::fs::File::open(&file)
+                .with_context(|| format!("打开 {} 失败", file.display()))?;
+            loop {
+                let n = f.read(&mut buf)?;
+                if n == 0 { break; }
+                total += n as u64;
+                feed(&buf[..n]);
+            }
+            files += 1;
         }
-        let chunk = &buf[..read];
-        total += read as u64;
-        md5_hasher.update(chunk);
-        sha1_hasher.update(chunk);
-        sha256_hasher.update(chunk);
-        crc.update(chunk);
+    } else {
+        let mut file = std::fs::File::open(root).with_context(|| format!("打开 {path} 失败"))?;
+        loop {
+            let read = file.read(&mut buf)?;
+            if read == 0 { break; }
+            total += read as u64;
+            feed(&buf[..read]);
+        }
+        files = 1;
     }
+    drop(feed);
 
     Ok(Checksums {
         md5: hex(&md5_hasher.finalize()),
@@ -1068,6 +1120,43 @@ pub fn checksums(path: &str) -> Result<Checksums> {
         sha256: hex(&sha256_hasher.finalize()),
         crc32: format!("{:08x}", crc.finalize()),
         size: total,
+        files,
+        is_dir,
+    })
+}
+
+/// 两个文件/文件夹的内容比对：用聚合 SHA256 + 大小判断是否一致。
+#[derive(Serialize)]
+pub struct CompareResult {
+    pub same: bool,
+    pub path1: String,
+    pub path2: String,
+    pub size1: u64,
+    pub size2: u64,
+    pub sha256_1: String,
+    pub sha256_2: String,
+    pub is_dir1: bool,
+    pub is_dir2: bool,
+    pub files1: u64,
+    pub files2: u64,
+}
+
+pub fn compare_targets(path1: &str, path2: &str) -> Result<CompareResult> {
+    let a = checksums(path1)?;
+    let b = checksums(path2)?;
+    let same = a.sha256 == b.sha256 && a.size == b.size && a.is_dir == b.is_dir;
+    Ok(CompareResult {
+        same,
+        path1: path1.to_string(),
+        path2: path2.to_string(),
+        size1: a.size,
+        size2: b.size,
+        sha256_1: a.sha256,
+        sha256_2: b.sha256,
+        is_dir1: a.is_dir,
+        is_dir2: b.is_dir,
+        files1: a.files,
+        files2: b.files,
     })
 }
 

@@ -2370,6 +2370,14 @@ fn handle_request(stream: &mut TcpStream, req: &HttpRequest, peer: Option<u32>) 
             Err(e) => error_response(stream, 400, &format!("{e:#}")),
         },
 
+        ("GET", "/api/fs/compare") => match (require_param(req, "path1"), require_param(req, "path2")) {
+            (Ok(a), Ok(b)) => match crate::webui_props::compare_targets(&a, &b) {
+                Ok(r) => json_response(stream, &ApiResponse::ok(r)),
+                Err(e) => error_response(stream, 500, &format!("{e:#}")),
+            },
+            _ => error_response(stream, 400, "path1 和 path2 都必须提供"),
+        },
+
         ("GET", "/api/fs/hash") => match (require_param(req, "path"), require_param(req, "algo")) {
             (Ok(path), Ok(algo)) => match crate::webui_props::hash_file(&path, &algo) {
                 Ok(digest) => json_response(

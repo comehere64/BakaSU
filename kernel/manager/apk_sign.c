@@ -32,10 +32,13 @@ struct sdesc {
 };
 
 static apk_sign_key_t apk_sign_keys[] = {
-#ifdef EXPECTED_SIZE
-    { EXPECTED_SIZE, EXPECTED_HASH }, /* only ours */
-#else
+    // 内置常驻的多管理器签名（顺序与 manager_sign.h 对应）
+    { EXPECTED_SIZE_OFFICIAL, EXPECTED_HASH_OFFICIAL },
     { EXPECTED_SIZE_BAKASU, EXPECTED_HASH_BAKASU },
+    { EXPECTED_SIZE_KOWX712, EXPECTED_HASH_KOWX712 },
+    { EXPECTED_SIZE_JOKER, EXPECTED_HASH_JOKER },
+#ifdef EXPECTED_SIZE
+    { EXPECTED_SIZE, EXPECTED_HASH }, /* CI 传入的主期望值 */
 #endif
 #ifdef EXPECTED_PR_BUILD_SIZE
     { EXPECTED_PR_BUILD_SIZE, EXPECTED_PR_BUILD_HASH },
@@ -413,7 +416,7 @@ int get_pkg_from_apk_path(char *pkg, const char *path)
         return -1;
 
     // Copying the package name
-    memcpy(pkg, second_last_slash + 1, pkg_len);
+    strncpy(pkg, second_last_slash + 1, pkg_len);
     pkg[pkg_len] = '\0';
 
     return 0;
