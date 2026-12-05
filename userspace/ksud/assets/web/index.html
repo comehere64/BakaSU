@@ -1317,6 +1317,57 @@ body.modal-open { overflow: hidden; }
   font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px;
 }
 
+/* ---------- 终端：科技感（霓虹/扫描线） ---------- */
+.fx-term {
+  background:
+    radial-gradient(120% 70% at 50% -10%, rgba(0, 255, 170, 0.16), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(64, 255, 180, 0.035) 0 1px, transparent 1px 3px),
+    #06090b;
+}
+.fx-term::after {
+  content: '';
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(64, 255, 180, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(64, 255, 180, 0.05) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 100%);
+}
+.fx-term-head {
+  background: linear-gradient(180deg, rgba(0, 255, 170, 0.10), rgba(0, 0, 0, 0));
+  border-bottom: 1px solid rgba(64, 255, 180, 0.28);
+  box-shadow: 0 1px 14px rgba(0, 255, 170, 0.18);
+  position: relative; z-index: 1;
+}
+.fx-term-title { color: #7dffc0; text-shadow: 0 0 10px rgba(0, 255, 170, 0.55); letter-spacing: 0.6px; }
+.fx-term-title::before { content: '● '; color: #39ff88; text-shadow: 0 0 10px #39ff88; }
+.fx-term-btn {
+  background: rgba(0, 255, 170, 0.08);
+  border: 1px solid rgba(64, 255, 180, 0.30);
+  color: #a8ffd6;
+  box-shadow: inset 0 0 8px rgba(0, 255, 170, 0.10);
+}
+.fx-term-btn:active { background: rgba(0, 255, 170, 0.20); }
+.fx-term-btn.danger { color: #ff6b6b; border-color: rgba(255, 107, 107, 0.45); }
+.fx-term-out {
+  background: transparent;
+  color: #c4ffdc;
+  text-shadow: 0 0 5px rgba(0, 255, 170, 0.18);
+  position: relative; z-index: 1;
+}
+.fx-term-in {
+  background: rgba(0, 18, 14, 0.92);
+  border-top: 1px solid rgba(64, 255, 180, 0.28);
+  position: relative; z-index: 1;
+}
+.fx-term-in input {
+  border: 1px solid rgba(64, 255, 180, 0.38);
+  background: rgba(0, 22, 17, 0.92);
+  color: #c8ffd8;
+  box-shadow: inset 0 0 10px rgba(0, 255, 170, 0.14), 0 0 6px rgba(0, 255, 170, 0.10);
+}
+.fx-term-in input::placeholder { color: rgba(125, 255, 192, 0.55); }
+
 /* ---------- MT 形态的顶栏（在文件管理页面内） ---------- */
 .fx-titlebar {
   display: flex; align-items: center; gap: 2px;
@@ -5871,11 +5922,31 @@ async function fxDelete() {
   } catch (e) { fxToast('删除失败：' + e.message); }
 }
 
+/** 压缩包内条目 → 对侧：复制=解压，移动=解压后从包里删除。 */
+async function fxArchiveTransfer(paths, cut) {
+  const p = FX.panes[FX.active];
+  const other = 1 - FX.active;
+  const to = FX.panes[other].path;
+  if (!p || !p.arc) return;
+  if (FX.panes[other].arc) { fxToast('对侧正在浏览压缩包，先退出'); return; }
+  const verb = cut ? '移动' : '复制';
+  try {
+    await fxPostJSON('/api/fs/extract', { archive: p.arc.path, dest: to, entries: paths });
+    if (cut) await fxPostJSON('/api/fs/archive/delete', { archive: p.arc.path, entries: paths });
+    fxToast('已' + verb + ' ' + paths.length + ' 项到 ' + to);
+    FX.sel.clear();
+    fxLoad(0); fxLoad(1);
+  } catch (e) { fxToast(verb + '失败：' + e.message); }
+}
+
 /** 复制 / 移动选中的项到「另一侧窗口」——这才是 MT 的行为。
  *  以前 copy 只是塞进剪贴板、还要再点一次粘贴，多一步且容易以为没反应。 */
 async function fxTransferToOther(cut) {
   const paths = fxSelPaths();
   if (!paths.length) { fxToast('先选中要' + (cut ? '移动' : '复制') + '的项'); return; }
+  // 从压缩包里复制/移动：先解压到对侧，移动再删掉包内条目
+  const src = FX.panes[FX.active];
+  if (src && src.arc) { return fxArchiveTransfer(paths, cut); }
   const other = 1 - FX.active;
   const target = FX.panes[other];
   if (target.arc) { fxToast('对侧正在浏览压缩包，先退出再操作'); return; }
@@ -6100,8 +6171,8 @@ function fxOnRowClick(ev, paneIndex) {
     return;
   }
 
-  if (entry.is_dir) { fxGoTo(entry.path, paneIndex); return; }
   if (p.arc) { fxOpenArchiveItem(paneIndex, entry); return; }
+  if (entry.is_dir) { fxGoTo(entry.path, paneIndex); return; }
   if (isArchive(entry)) { fxArcOpen(paneIndex, entry.path); return; }
 
   // MT 的默认行为：按类型直接打开；文本类直接进编辑器，图片视频直接预览
@@ -6124,8 +6195,56 @@ function fxOpenFile(entry, paneIndex) {
 }
 
 function fxOpenArchiveItem(paneIndex, entry) {
-  if (isArchive(entry)) { fxToast('包内的压缩包请先解压'); return; }
-  fxOpenFile(entry, paneIndex);
+  const p = FX.panes[paneIndex];
+  if (!p || !p.arc) return;
+  if (entry.is_dir) { fxArcEnter(paneIndex, entry.path); return; }
+  const name = entry.name || entry.path || '';
+  const lower = name.toLowerCase();
+  const arcPath = p.arc.path, ent = entry.path;
+  if (/\.(zip|tar|gz|tgz|xz|bz2|7z|rar|zst)$/i.test(lower)) { fxToast('包内压缩包请先解压'); return; }
+  if (/\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i.test(lower)) { fxPreviewArchive(arcPath, ent, 'image', name); return; }
+  if (/\.(mp4|m4v|webm|mov|3gp|mkv)$/i.test(lower)) { fxPreviewArchive(arcPath, ent, 'video', name); return; }
+  if (/\.(mp3|wav|flac|m4a|ogg|aac|opus)$/i.test(lower)) { fxPreviewArchive(arcPath, ent, 'audio', name); return; }
+  if (/\.(apk|apks)$/i.test(lower)) { fxArchiveApk(arcPath, ent, name); return; }
+  if (/\.log$/i.test(lower)) { fxEditorOpen(ent, true, { archive: arcPath, entry: ent, label: name + '（只读）' }); return; }
+  if (/\.(txt|md|json|xml|conf|cfg|ini|prop|yml|yaml|sh|rc|toml)$/i.test(lower)) { fxEditorOpen(ent, false, { archive: arcPath, entry: ent, label: name }); return; }
+  fxToast('这类文件请先解压再打开');
+}
+
+function fxPreviewArchive(archive, entry, kind, name) {
+  const src = API_BASE + '/api/fs/archive/raw?archive=' + encodeURIComponent(archive) + '&entry=' + encodeURIComponent(entry);
+  let body;
+  if (kind === 'image') body = `<img src="${src}" style="max-width:100%;max-height:64vh;object-fit:contain;" alt="">`;
+  else if (kind === 'video') body = `<video src="${src}" controls playsinline style="max-width:100%;max-height:64vh;"></video>`;
+  else body = `<audio src="${src}" controls style="width:100%;"></audio>`;
+  fxModal({ title: name || '预览', body, buttons: [{ label: '关闭', value: true, primary: true }],
+    onOpen: root => { const d = root.querySelector('.fx-dlg'); if (d) d.classList.add('is-dark'); } });
+}
+
+async function fxArchiveApk(archive, entry, name) {
+  fxModal({ title: name || '安装包', body: '<div class="fx-dlg-text">读取中…</div>', buttons: [{ label: '关闭', value: true }] });
+  let pkg = '';
+  try {
+    const info = await fxApi('/api/fs/apkinfo?archive=' + encodeURIComponent(archive) + '&entry=' + encodeURIComponent(entry));
+    pkg = (info && info.package) || '';
+  } catch (e) { /* 读不到包名也允许安装 */ }
+  fxModal({
+    title: name || '安装包',
+    body: `<div class="fx-attr"><div class="fx-kv"><div class="fx-kv-k">位置</div><div class="fx-kv-v">压缩包内</div></div>`
+      + (pkg ? `<div class="fx-kv"><div class="fx-kv-k">包名</div><div class="fx-kv-v"><span class="fx-mono">${esc(pkg)}</span></div></div>` : '')
+      + `</div>`,
+    buttons: [
+      { label: '安装', value: 'install', primary: true, onClick: () => { fxModalClose(); fxInstallFromArchive(archive, entry); } },
+      { label: '关闭', value: true },
+    ],
+  });
+}
+
+async function fxInstallFromArchive(archive, entry) {
+  try {
+    await fxPostJSON('/api/fs/install', { archive, entry });
+    fxToast('已提交安装');
+  } catch (e) { fxToast('安装失败：' + e.message); }
 }
 
 // ---------- 触摸 ----------
@@ -6909,17 +7028,33 @@ async function fxZipSelected() {
 }
 
 async function fxExtractSelected() {
-  const paths = fxSelPaths().filter(p => /\.(zip|tar|gz|tgz|xz|bz2|7z|rar)$/i.test(p));
-  if (!paths.length) { fxToast('选中的不是压缩包'); return; }
+  const pane = FX.panes[FX.active];
   const other = 1 - FX.active;
   const to = FX.panes[other].path;
   if (FX.panes[other].arc) { fxToast('对侧是压缩包，先退出再解压'); return; }
-  try {
-    await fxPostJSON('/api/fs/extract', { archives: paths, to });
-    fxToast('已解压 → ' + to);
-    fxClearSel();
-    fxLoad(other);
-  } catch (e) { fxToast('解压失败：' + e.message); }
+
+  // 正在浏览压缩包：把选中的条目解压到对侧
+  if (pane.arc) {
+    const entries = fxSelPaths();
+    if (!entries.length) { fxToast('先选中要解压的文件'); return; }
+    try {
+      await fxPostJSON('/api/fs/extract', { archive: pane.arc.path, dest: to, entries });
+      fxToast('已解压 ' + entries.length + ' 项 → ' + to);
+      fxClearSel();
+      fxLoad(other);
+    } catch (e) { fxToast('解压失败：' + e.message); }
+    return;
+  }
+
+  // 文件列表里选中 zip：整个解压到对侧
+  const zips = fxSelPaths().filter(p => /\.zip$/i.test(p));
+  if (!zips.length) { fxToast('选中的不是 zip 压缩包'); return; }
+  let ok = 0;
+  for (const p of zips) {
+    try { await fxPostJSON('/api/fs/extract', { archive: p, dest: to, entries: [] }); ok++; }
+    catch (e) { fxToast(p.split('/').pop() + ' 解压失败：' + e.message); }
+  }
+  if (ok) { fxToast('已解压 ' + ok + ' 个压缩包 → ' + to); fxClearSel(); fxLoad(other); }
 }
 
 /** 所有者 / 用户组选择器：先立刻弹窗，再异步填列表，避免“点了没反应”的卡顿感。
@@ -7582,16 +7717,22 @@ function fxEdStatus() {
     pos.textContent = before.length + ':' + (before[before.length - 1].length + 1) + '  UTF-8';
   }
 }
-async function fxEditorOpen(path, readonly) {
+async function fxEditorOpen(path, readonly, opt) {
+  opt = opt || {};
   let text = '';
   try {
-    const res = await fxApi('/api/fs/read?path=' + encodeURIComponent(path));
-    text = typeof res === 'string' ? res : (res && res.content) || '';
+    if (opt.archive) {
+      const res = await fxApi('/api/fs/archive/read?archive=' + encodeURIComponent(opt.archive) + '&entry=' + encodeURIComponent(opt.entry || path));
+      text = typeof res === 'string' ? res : (res && res.content) || '';
+    } else {
+      const res = await fxApi('/api/fs/read?path=' + encodeURIComponent(path));
+      text = typeof res === 'string' ? res : (res && res.content) || '';
+    }
   } catch (e) { fxToast('读取失败：' + e.message); return; }
   const el = fxEnsureEditor();
-  FX_ED = { path, readonly: !!readonly, editor: null, fallback: null };
+  FX_ED = { path, readonly: !!readonly, editor: null, fallback: null, archive: opt.archive || '', entry: opt.entry || '', label: opt.label || '' };
   const nameEl = document.getElementById('fxEdName');
-  if (nameEl) nameEl.textContent = path.split('/').pop();
+  if (nameEl) nameEl.textContent = opt.label || path.split('/').pop();
   const body = document.getElementById('fxEdBody');
   body.innerHTML = '';
   el.classList.add('show');
@@ -7627,8 +7768,13 @@ async function fxEdSave() {
   const v = FX_ACE ? FX_ACE.getValue() : (FX_ED.fallback ? FX_ED.fallback.value : null);
   if (v === null) return false;
   try {
-    await fxPostJSON('/api/fs/write', { path: FX_ED.path, content: v });
-    fxToast('已保存');
+    if (FX_ED.archive) {
+      await fxPostJSON('/api/fs/archive/write', { archive: FX_ED.archive, entry: FX_ED.entry, content: v });
+      fxToast('已保存到压缩包');
+    } else {
+      await fxPostJSON('/api/fs/write', { path: FX_ED.path, content: v });
+      fxToast('已保存');
+    }
     fxLoad(FX.active);
     return true;
   } catch (e) { fxToast('保存失败：' + e.message); return false; }
@@ -7659,7 +7805,9 @@ function fxEdToggleReadonly() {
 async function fxEdReload() {
   if (!FX_ED) return;
   try {
-    const res = await fxApi('/api/fs/read?path=' + encodeURIComponent(FX_ED.path));
+    const res = FX_ED.archive
+      ? await fxApi('/api/fs/archive/read?archive=' + encodeURIComponent(FX_ED.archive) + '&entry=' + encodeURIComponent(FX_ED.entry))
+      : await fxApi('/api/fs/read?path=' + encodeURIComponent(FX_ED.path));
     const text = typeof res === 'string' ? res : (res && res.content) || '';
     if (FX_ACE) { FX_ACE.setValue(text, -1); FX_ACE.clearSelection(); }
     else if (FX_ED.fallback) FX_ED.fallback.value = text;
@@ -7677,7 +7825,7 @@ function fxEdMenu() {
   items.push({ icon: 'eye', label: FX_ED && FX_ED.readonly ? '切换为可编辑' : '切换为只读', onclick: 'fxSheetClose();fxEdToggleReadonly()' });
   items.push({ icon: 'refresh', label: '重新加载', onclick: 'fxSheetClose();fxEdReload()' });
   items.push({ icon: 'exit', label: '关闭编辑器', danger: true, onclick: 'fxSheetClose();fxEdClose()' });
-  fxSheet(sheetHTML({ title: FX_ED ? FX_ED.path.split('/').pop() : '编辑器', items, side: 'left' }));
+  fxSheet(sheetHTML({ title: FX_ED ? (FX_ED.label || FX_ED.path.split('/').pop()) : '编辑器', items, side: 'left' }));
 }
 function fxEdMore() {
   const items = [
