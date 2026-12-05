@@ -1317,57 +1317,93 @@ body.modal-open { overflow: hidden; }
   font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px;
 }
 
-/* ---------- 终端：科技感（霓虹/扫描线） ---------- */
+/* ---------- 终端：HUD 科技感 ---------- */
 .fx-term {
   background:
-    radial-gradient(120% 70% at 50% -10%, rgba(0, 255, 170, 0.16), transparent 60%),
-    repeating-linear-gradient(0deg, rgba(64, 255, 180, 0.035) 0 1px, transparent 1px 3px),
-    #06090b;
+    radial-gradient(120% 80% at 50% -10%, rgba(0, 200, 255, 0.18), transparent 62%),
+    radial-gradient(90% 60% at 100% 110%, rgba(0, 255, 170, 0.10), transparent 60%),
+    #04070a;
+  overflow: hidden;
+}
+.fx-term::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 160px;
+  background: linear-gradient(180deg, rgba(0, 230, 255, 0.10), transparent);
+  pointer-events: none;
 }
 .fx-term::after {
-  content: '';
-  position: absolute; inset: 0; pointer-events: none;
+  content: ''; position: absolute; inset: 0; pointer-events: none;
   background-image:
-    linear-gradient(rgba(64, 255, 180, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(64, 255, 180, 0.05) 1px, transparent 1px);
-  background-size: 24px 24px;
-  mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 100%);
+    linear-gradient(rgba(64, 220, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(64, 220, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(180deg, transparent 0 94%, rgba(0, 230, 255, 0.10) 94% 100%);
+  background-size: 24px 24px, 24px 24px, 100% 100vh;
+  animation: fxScan 7s linear infinite;
+  mask-image: radial-gradient(130% 100% at 50% 0%, #000 35%, transparent 100%);
 }
+@keyframes fxScan { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 0 0, 0 0, 0 100vh; } }
 .fx-term-head {
-  background: linear-gradient(180deg, rgba(0, 255, 170, 0.10), rgba(0, 0, 0, 0));
-  border-bottom: 1px solid rgba(64, 255, 180, 0.28);
-  box-shadow: 0 1px 14px rgba(0, 255, 170, 0.18);
-  position: relative; z-index: 1;
+  background: linear-gradient(180deg, rgba(0, 220, 255, 0.10), rgba(0, 0, 0, 0));
+  border-bottom: 1px solid rgba(64, 220, 255, 0.30);
+  box-shadow: 0 1px 16px rgba(0, 220, 255, 0.20);
+  position: relative; z-index: 2;
 }
-.fx-term-title { color: #7dffc0; text-shadow: 0 0 10px rgba(0, 255, 170, 0.55); letter-spacing: 0.6px; }
-.fx-term-title::before { content: '● '; color: #39ff88; text-shadow: 0 0 10px #39ff88; }
+.fx-term-title {
+  color: #8fe9ff; text-shadow: 0 0 10px rgba(0, 220, 255, 0.55);
+  letter-spacing: 0.5px;
+  display: flex; align-items: center; gap: 6px;
+}
+.fx-term-title::before {
+  content: ''; width: 8px; height: 8px; border-radius: 50%;
+  background: #39ffb0; box-shadow: 0 0 10px #39ffb0, 0 0 20px rgba(57,255,176,0.5);
+  animation: fxPulse 1.8s ease-in-out infinite;
+}
+@keyframes fxPulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+.fx-term-title::after {
+  content: 'ONLINE';
+  margin-left: 6px; padding: 1px 6px; border-radius: 4px;
+  font-size: 9px; letter-spacing: 1px; color: #6bffe0;
+  border: 1px solid rgba(57, 255, 176, 0.35); background: rgba(57, 255, 176, 0.08);
+}
 .fx-term-btn {
-  background: rgba(0, 255, 170, 0.08);
-  border: 1px solid rgba(64, 255, 180, 0.30);
-  color: #a8ffd6;
-  box-shadow: inset 0 0 8px rgba(0, 255, 170, 0.10);
+  background: rgba(0, 220, 255, 0.07);
+  border: 1px solid rgba(64, 220, 255, 0.32);
+  color: #9fe8ff;
+  box-shadow: inset 0 0 8px rgba(0, 220, 255, 0.10);
+  border-radius: 8px;
 }
-.fx-term-btn:active { background: rgba(0, 255, 170, 0.20); }
-.fx-term-btn.danger { color: #ff6b6b; border-color: rgba(255, 107, 107, 0.45); }
+.fx-term-btn:active { background: rgba(0, 220, 255, 0.20); transform: scale(0.96); }
+.fx-term-btn.danger { color: #ff7a7a; border-color: rgba(255, 122, 122, 0.45); background: rgba(255, 80, 80, 0.06); }
 .fx-term-out {
   background: transparent;
-  color: #c4ffdc;
-  text-shadow: 0 0 5px rgba(0, 255, 170, 0.18);
-  position: relative; z-index: 1;
+  color: #c4f3ff;
+  text-shadow: 0 0 5px rgba(0, 220, 255, 0.16);
+  position: relative; z-index: 2;
+  scrollbar-width: thin; scrollbar-color: rgba(0,220,255,0.35) transparent;
+  padding: 12px 14px;
 }
+.fx-term-out::-webkit-scrollbar { width: 5px; }
+.fx-term-out::-webkit-scrollbar-thumb { background: rgba(0,220,255,0.32); border-radius: 999px; }
 .fx-term-in {
-  background: rgba(0, 18, 14, 0.92);
-  border-top: 1px solid rgba(64, 255, 180, 0.28);
-  position: relative; z-index: 1;
+  background: rgba(0, 16, 22, 0.94);
+  border-top: 1px solid rgba(64, 220, 255, 0.30);
+  position: relative; z-index: 2;
+  align-items: center;
+}
+.fx-term-in::before {
+  content: 'λ';
+  flex: 0 0 auto; padding: 0 2px 0 2px;
+  color: #39ffb0; font-size: 16px; text-shadow: 0 0 10px rgba(57,255,176,0.6);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
 }
 .fx-term-in input {
-  border: 1px solid rgba(64, 255, 180, 0.38);
-  background: rgba(0, 22, 17, 0.92);
-  color: #c8ffd8;
-  box-shadow: inset 0 0 10px rgba(0, 255, 170, 0.14), 0 0 6px rgba(0, 255, 170, 0.10);
+  border: 1px solid rgba(64, 220, 255, 0.36);
+  background: rgba(0, 22, 30, 0.92);
+  color: #d6fbff;
+  box-shadow: inset 0 0 10px rgba(0, 220, 255, 0.14), 0 0 8px rgba(0, 220, 255, 0.10);
+  border-radius: 8px;
 }
-.fx-term-in input::placeholder { color: rgba(125, 255, 192, 0.55); }
-
+.fx-term-in input::placeholder { color: rgba(143, 233, 255, 0.5); }
+.fx-term-in input:focus { outline: none; border-color: rgba(0, 240, 255, 0.65); box-shadow: inset 0 0 12px rgba(0, 240, 255, 0.22), 0 0 10px rgba(0, 240, 255, 0.18); }
 /* ---------- MT 形态的顶栏（在文件管理页面内） ---------- */
 .fx-titlebar {
   display: flex; align-items: center; gap: 2px;
@@ -5922,6 +5958,22 @@ async function fxDelete() {
   } catch (e) { fxToast('删除失败：' + e.message); }
 }
 
+/** 文件列表 → 压缩包：复制=加入压缩包，移动=加入后删除源文件。 */
+async function fxArchiveReceive(paths, cut, arc) {
+  const verb = cut ? '移动' : '复制';
+  try {
+    await fxPostJSON('/api/fs/archive/add', {
+      archive: arc.path,
+      sources: paths,
+      sub: arc.sub || '',
+    });
+    if (cut) await fxPostJSON('/api/fs/delete', { paths, recursive: true });
+    fxToast('已' + verb + ' ' + paths.length + ' 项到压缩包');
+    FX.sel.clear();
+    fxLoad(0); fxLoad(1);
+  } catch (e) { fxToast(verb + '失败：' + e.message); }
+}
+
 /** 压缩包内条目 → 对侧：复制=解压，移动=解压后从包里删除。 */
 async function fxArchiveTransfer(paths, cut) {
   const p = FX.panes[FX.active];
@@ -5949,7 +6001,8 @@ async function fxTransferToOther(cut) {
   if (src && src.arc) { return fxArchiveTransfer(paths, cut); }
   const other = 1 - FX.active;
   const target = FX.panes[other];
-  if (target.arc) { fxToast('对侧正在浏览压缩包，先退出再操作'); return; }
+  // 目标是压缩包：复制/移动进压缩包
+  if (target.arc) { return fxArchiveReceive(paths, cut, target.arc); }
   const to = target.path;
   if (!to) { fxToast('对侧没有打开的目录'); return; }
   const verb = cut ? '移动' : '复制';
