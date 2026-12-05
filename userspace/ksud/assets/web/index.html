@@ -4050,27 +4050,6 @@ async function fmRemoveRoot(name, path) {
   fmRootsDialog();
 }
 
-async function fmUpload() {
-  const input = document.getElementById('fmUpload');
-  const files = Array.from(input.files || []);
-  input.value = '';
-  if (!files.length) return;
-  const dir = FM.panes[0].path.replace(/\/$/, '');
-  let ok = 0;
-  for (const file of files) {
-    try {
-      await fmApi('/api/fs/upload?path=' + fmEsc(dir) + '&name=' + fmEsc(file.name), {
-        method: 'POST', body: file,
-      });
-      ok++;
-    } catch (e) {
-      showToast(`${file.name} 失败：${e.message}`);
-    }
-  }
-  if (ok) showToast(`已上传 ${ok} 个文件`);
-  fmLoad(0);
-}
-
 function fmQuickHas(path) { return (FM.quickRun || []).some(r => r.path === path); }
 
 function fmQuickName(path) { return path.split('/').pop() || path; }
@@ -7510,7 +7489,6 @@ let FX_ED = null; // { path, readonly, editor, fallback }
 function fxDestroyAce() {
   if (FX_ACE) { try { FX_ACE.destroy(); } catch (e) {} FX_ACE = null; }
 }
-function fxIsDarkTheme() { return true; }
 function fxAceModeFor(path) {
   try { const m = ace.require('ace/ext/modelist'); const g = m.getModeForPath(path || ''); if (g && g.mode) return g.mode; } catch (e) {}
   const ext = (String(path).match(/\.([^.\/]+)$/) || [])[1] || '';
