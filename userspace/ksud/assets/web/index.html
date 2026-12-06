@@ -1603,6 +1603,8 @@ body.fx-editing { overflow: hidden; }
 .fx-ed-sr-btns button:active { background: rgba(255,255,255,0.2); }
 .ace_marker-layer .ace-ed-match { background: rgba(255,196,0,0.30); border-radius: 2px; }
 .ace_marker-layer .ace-ed-active { background: rgba(255,120,0,0.55); border-radius: 2px; }
+/* 命中的内容直接着色（Ace 动态高亮，坐标随渲染精算，不会错行） */
+.ace_marker-layer .fx-ed-hl, .fx-ed-hl { background: rgba(255,196,0,0.38); border-radius: 2px; }
 .fx-ck-gear {
   position: absolute; top: 6px; right: 40px; width: 32px; height: 32px;
   border: 0; border-radius: 50%; background: transparent; color: #9a9a9e;
@@ -6257,20 +6259,37 @@ function fxOnRowClick(ev, paneIndex) {
   if (entry.is_dir) { fxGoTo(entry.path, paneIndex); return; }
   if (isArchive(entry)) { fxArcOpen(paneIndex, entry.path); return; }
 
-  // MT 的默认行为：按类型直接打开；文本类直接进编辑器，图片视频直接预览
-  const nm = entry.name || '';
-  if (/\.log$/i.test(nm)) { fxViewFile(entry.path); return; }
-  if (/\.(txt|md|json|xml|conf|cfg|ini|prop|yml|yaml|sh|rc|toml)$/i.test(nm)) {
-    fxEditFile(entry.path); return;
-  }
-  if (/\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i.test(nm)) { fxPreview(entry.path, 'image'); return; }
-  if (/\.(mp4|m4v|webm|mov|3gp|mkv)$/i.test(nm)) { fxPreview(entry.path, 'video'); return; }
-  if (/\.(mp3|wav|flac|m4a|ogg|aac|opus)$/i.test(nm)) { fxPreview(entry.path, 'audio'); return; }
-  if (/\.apk$/i.test(nm)) { fxApkInfo(entry.path); return; }
-  fxOpenFile(entry, paneIndex);
+  // MT 的默认行为：按类型直接打开；文本/无扩展名进编辑器，图片视频音频预览
+  openFileByKind(entry, paneIndex);
 }
 
 /** 打开文件：交给外面那套既有的打开方式（类型判断 + 后台服务）。 */
+function openFileByKind(entry, paneIndex) {
+  if (!entry) return;
+  const pi = (paneIndex == null) ? FX.active : paneIndex;
+  const nm = entry.name || (entry.path || '').split('/').pop() || '';
+  const lower = nm.toLowerCase();
+  const path = entry.path;
+  if (entry.is_dir) { fxGoTo(path, pi); return; }
+  if (typeof isArchive === 'function' && isArchive(entry)) { fxArcOpen(pi, path); return; }
+  if (/\.log$/i.test(lower)) { fxViewFile(path); return; }
+  const TEXT_RE = /\.(txt|md|markdown|json|xml|conf|cfg|ini|properties|prop|yml|yaml|sh|bash|zsh|rc|profile|toml|csv|tsv|host|env|gitignore|lock|gradle|kts|java|kt|c|h|cc|cpp|hpp|rs|py|js|mjs|ts|css|scss|html?|nginx|service|desktop|patch|diff|sql|go|php|rb|lua|pl)$/i;
+  if (TEXT_RE.test(lower)) { fxEditFile(path); return; }
+  if (/\.(png|jpe?g|gif|webp|bmp|svg|ico|avif|heic|heif|tiff?)$/i.test(lower)) { fxPreview(path, 'image'); return; }
+  if (/\.(mp4|m4v|webm|mov|3gp|mkv|avi|flv|wmv)$/i.test(lower)) { fxPreview(path, 'video'); return; }
+  if (/\.(mp3|wav|flac|m4a|ogg|aac|opus|wma)$/i.test(lower)) { fxPreview(path, 'audio'); return; }
+  if (/\.(apk|apks|xapk)$/i.test(lower)) { fxApkInfo(path); return; }
+  if (/\.(zip|tar|gz|tgz|xz|bz2|7z|rar|zst)$/i.test(lower)) { fxArcOpen(pi, path); return; }
+  // 明确的二进制 / 镜像 / 文档类型，不塞进文本编辑器
+  if (/\.(img|bin|so|odex|vdex|oat|dex|elf|exe|dll|jar|class|arsc|ttf|otf|woff2?|pdf|docx?|xlsx?|pptx?|iso|dmg)$/i.test(lower)) {
+    fxToast('二进制/镜像文件，建议用「打开方式」'); return;
+  }
+  // 无扩展名 / 未知类型：按文本用编辑器打开（过大先提示，避免卡死）
+  if (typeof entry.size === 'number' && entry.size > 2 * 1024 * 1024) {
+    fxToast('文件较大且类型未知，建议用「打开方式」或先改后缀'); return;
+  }
+  fxEditFile(path);
+}
 function fxOpenFile(entry, paneIndex) {
   if (typeof openFileByKind === 'function') { openFileByKind(entry, paneIndex); return; }
   fxToast('没有可用的打开方式');
@@ -6289,7 +6308,11 @@ function fxOpenArchiveItem(paneIndex, entry) {
   if (/\.(mp3|wav|flac|m4a|ogg|aac|opus)$/i.test(lower)) { fxPreviewArchive(arcPath, ent, 'audio', name); return; }
   if (/\.(apk|apks)$/i.test(lower)) { fxArchiveApk(arcPath, ent, name); return; }
   if (/\.log$/i.test(lower)) { fxEditorOpen(ent, true, { archive: arcPath, entry: ent, label: name + '（只读）' }); return; }
-  if (/\.(txt|md|json|xml|conf|cfg|ini|prop|yml|yaml|sh|rc|toml)$/i.test(lower)) { fxEditorOpen(ent, false, { archive: arcPath, entry: ent, label: name }); return; }
+  const TEXT_RE = /\.(txt|md|markdown|json|xml|conf|cfg|ini|properties|prop|yml|yaml|sh|bash|zsh|rc|profile|toml|csv|tsv|host|env|gitignore|lock|gradle|kts|java|kt|c|h|cc|cpp|hpp|rs|py|js|mjs|ts|css|scss|html?|nginx|service|desktop|patch|diff|sql|go|php|rb|lua|pl)$/i;
+  if (TEXT_RE.test(lower) || !/\.[^.\/]+$/.test(name)) {
+    if (typeof entry.size === 'number' && entry.size > 2 * 1024 * 1024) { fxToast('文件较大且类型未知，请先解压再打开'); return; }
+    fxEditorOpen(ent, false, { archive: arcPath, entry: ent, label: name }); return;
+  }
   fxToast('这类文件请先解压再打开');
 }
 
@@ -7931,10 +7954,11 @@ function fxEdIns(ch) {
   }
 }
 function fxAceFind() { fxEdSearchOpen(); }
-function fxAceGoto() {
+async function fxAceGoto() {
   if (!FX_ACE) return;
-  const n = prompt('跳转到第几行？'); const line = parseInt(n, 10);
-  if (line > 0) FX_ACE.gotoLine(line, 0, true);
+  const n = await fxPrompt('转到指定行', '行号', '');
+  const line = parseInt(n, 10);
+  if (line > 0) { try { FX_ACE.gotoLine(line, 0, true); FX_ACE.focus(); } catch (e) {} }
 }
 function fxAceWrap() { fxEdToggleWrap(); }
 function fxAceFont(delta) { fxEdFont(delta); }
@@ -7967,7 +7991,7 @@ function fxEdToggleCompletion() {
   FX_ED.completion = !FX_ED.completion;
   try {
     ace.require('ace/ext/language_tools');
-    if (FX_ACE) FX_ACE.setOptions({ enableBasicAutocomplete: FX_ED.completion, enableLiveAutocomplete: FX_ED.completion });
+    if (FX_ACE) FX_ACE.setOptions({ enableBasicAutocompletion: FX_ED.completion, enableLiveAutocompletion: FX_ED.completion });
     fxToast('代码补全：' + (FX_ED.completion ? '开' : '关'));
   } catch (e) {
     FX_ED.completion = false;
@@ -8092,6 +8116,9 @@ function fxEdClearMarkers() {
   if (FX_ACE) {
     FX_SR.markers.forEach(m => { try { FX_ACE.session.removeMarker(m); } catch (e) {} });
     if (FX_SR.active) { try { FX_ACE.session.removeMarker(FX_SR.active); } catch (e) {} }
+    try { FX_ACE.session.highlight(null); } catch (e) {}
+    if (FX_ACE.session.$searchHighlight) { try { FX_ACE.session.$searchHighlight.setRegexp(null); } catch (e) {} }
+    try { FX_ACE.renderer.updateBackMarkers(); } catch (e) {}
   }
   FX_SR.markers = []; FX_SR.active = null;
 }
@@ -8109,6 +8136,18 @@ function fxEdSearchPattern() {
   if (FX_SR.word) pat = '\\b(?:' + pat + ')\\b';
   try { return new RegExp(pat, 'g' + (FX_SR.case ? '' : 'i')); } catch (e) { return null; }
 }
+// 用 Ace 原生的动态高亮给所有命中着色：动态标记每次渲染都会重新计算坐标，
+// 不会像静态 addMarker 那样在编辑器尚未完成布局时错位到下一行。
+function fxEdHighlightAll(re) {
+  if (!FX_ACE) return;
+  let hl = null;
+  if (re) { try { hl = new RegExp(re.source, re.flags.replace('g', '')); } catch (e) { hl = null; } }
+  try {
+    FX_ACE.session.highlight(hl);
+    if (FX_ACE.session.$searchHighlight) FX_ACE.session.$searchHighlight.clazz = 'fx-ed-hl';
+    FX_ACE.renderer.updateBackMarkers();
+  } catch (e) {}
+}
 function fxEdSearchRun() {
   if (!FX_ACE) return;
   fxEdClearMarkers();
@@ -8116,18 +8155,16 @@ function fxEdSearchRun() {
   const re = fxEdSearchPattern();
   const lines = FX_ACE.session.getDocument().getAllLines();
   if (re) {
-    let Range;
-    try { Range = ace.require('ace/range').Range; } catch (e) {}
     lines.forEach((line, row) => {
       re.lastIndex = 0; let m;
       while ((m = re.exec(line)) !== null) {
         if (m[0] === '') { re.lastIndex++; continue; }
         FX_SR.matches.push({ row, start: m.index, end: m.index + m[0].length });
-        if (Range) FX_SR.markers.push(FX_ACE.session.addMarker(new Range(row, m.index, row, m.index + m[0].length), 'ace-ed-match', 'text'));
         if (FX_SR.matches.length > 5000) break;
       }
     });
   }
+  fxEdHighlightAll(re);
   if (FX_SR.matches.length) FX_SR.idx = 0;
   fxEdSearchLabel();
   if (FX_SR.matches.length) fxEdSearchSelect(0);
@@ -8138,18 +8175,24 @@ function fxEdSearchLabel() {
 }
 function fxEdSearchSelect(i) {
   if (!FX_ACE || !FX_SR.matches.length) return;
-  if (FX_SR.active) { try { FX_ACE.session.removeMarker(FX_SR.active); } catch (e) {} }
   FX_SR.idx = (i + FX_SR.matches.length) % FX_SR.matches.length;
   const m = FX_SR.matches[FX_SR.idx];
   try {
     const Range = ace.require('ace/range').Range;
     FX_ACE.selection.setSelectionRange(new Range(m.row, m.start, m.row, m.end), false);
     FX_ACE.scrollToLine(m.row, true, true, () => {});
-    FX_SR.active = FX_ACE.session.addMarker(new Range(m.row, m.start, m.row, m.end), 'ace-ed-active', 'text');
   } catch (e) {}
   fxEdSearchLabel();
 }
-function fxEdSrGo(dir) { if (FX_SR.matches.length) fxEdSearchSelect(FX_SR.idx + dir); }
+function fxEdSrGo(dir) {
+  if (!FX_SR.matches.length) return;
+  let i = FX_SR.idx + dir;
+  if (!FX_SR.wrap) {
+    if (i < 0) { i = 0; fxToast('已到开头'); }
+    else if (i >= FX_SR.matches.length) { i = FX_SR.matches.length - 1; fxToast('已到结尾'); }
+  }
+  fxEdSearchSelect(i);
+}
 function fxEdReplaceOne() {
   if (!FX_ACE || FX_SR.idx < 0) return;
   const m = FX_SR.matches[FX_SR.idx];
@@ -8162,18 +8205,11 @@ function fxEdReplaceOne() {
 }
 function fxEdReplaceAll() {
   if (!FX_ACE) return;
-  const q = (document.getElementById('fxEdFind') || {}).value || '';
-  if (!q) return;
+  const re = fxEdSearchPattern();
+  if (!re) return;
   const rep = (document.getElementById('fxEdReplace') || {}).value || '';
-  if (FX_SR.regex) {
-    const re = fxEdSearchPattern();
-    if (!re) return;
-    const text = FX_ACE.getValue().replace(re, rep);
-    FX_ACE.setValue(text, -1);
-  } else {
-    const text = FX_ACE.getValue().split(q).join(rep);
-    FX_ACE.setValue(text, -1);
-  }
+  const text = FX_ACE.getValue().replace(re, () => rep);
+  FX_ACE.setValue(text, -1);
   fxEdSearchRun();
   fxToast('已全部替换');
 }
