@@ -1558,7 +1558,7 @@ body.fm-files .fx-bar { padding-left: 0; padding-right: 0; }
 .fx-ace-info { margin-left: auto; font-size: 11px; color: #9a9a9e; font-variant-numeric: tabular-nums; }
 .fx-ace-host { width: 100%; height: 62vh; border-radius: 8px; overflow: hidden; background: #1d1f21; }
 .fx-ace-host .ace_editor { height: 100% !important; width: 100% !important; }
-.fx-ace-fallback { width: 100%; height: 62vh; resize: none; border: 0; border-radius: 8px; padding: 10px; background: #1e1e1e; color: #e8e8ea; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; box-sizing: border-box; }
+.fx-ace-fallback { width: 100%; height: 62vh; resize: none; border: 0; border-radius: 8px; padding: 10px; background: #1e1e1e; color: #a9d4ff; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; box-sizing: border-box; }
 .fx-diff-top { font-size: 14px; font-weight: 600; padding: 8px 10px; border-radius: 8px; margin-bottom: 8px; background: rgba(255,95,86,0.15); color: #ff6b6b; }
 .fx-diff-top.same { background: rgba(74,222,128,0.15); color: #4ade80; }
 .fx-diff { display: flex; gap: 8px; height: 54vh; }
@@ -1586,9 +1586,11 @@ body.fx-editing { overflow: hidden; }
 .fx-ed-body .ace_editor { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
 /* 行号栏：宽度按最大行号位数自适应，收紧留白（覆盖主题的 19px 左内边距） */
 .fx-ed-body .ace_gutter, #fxEditor .ace_gutter { min-width: 0 !important; }
-.fx-ed-body .ace_gutter-cell, .fx-ed-body .ace_gutter-cell_svg-icons, #fxEditor .ace_gutter-cell { padding-left: 6px !important; padding-right: 8px !important; }
+.fx-ed-body .ace_gutter-cell, .fx-ed-body .ace_gutter-cell_svg-icons, #fxEditor .ace_gutter-cell { padding-left: 0 !important; padding-right: 0 !important; }
 /* 当前命中：选区染成绿色，和其余绿色高亮一起，整体都是“目标绿” */
 #fxEditor .ace_selection { background: rgba(0, 230, 118, 0.55) !important; }
+/* 编辑器正文改为淡蓝色字，深色底上更清晰（纯文本/代码默认色） */
+#fxEditor .ace_editor, #fxEditor .ace_text-layer, #fxEditor .ace_line { color: #a9d4ff; }
 .fx-ed-body .fx-ace-fallback { width: 100%; height: 100%; box-sizing: border-box; }
 .fx-ed-symbols { flex: 0 0 auto; display: flex; border-top: 1px solid #333; background: #25282c; padding-bottom: var(--safe-bottom); }
 .fx-ed-symbols button { flex: 1 1 0; height: 44px; border: 0; background: transparent; color: #d0d0d4; font-size: 17px; font-family: ui-monospace, Menlo, Consolas, monospace; cursor: pointer; }

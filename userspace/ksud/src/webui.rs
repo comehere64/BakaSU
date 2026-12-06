@@ -1920,7 +1920,7 @@ fn installed_apps(system: bool) -> Result<Vec<InstalledApp>> {
 fn app_labels(listed: &[(String, String, i32, i64)]) -> std::collections::HashMap<String, String> {
     use std::hash::{Hash, Hasher};
 
-    let cache_path = format!("{}/app_labels.cache", crate::defs::WORKING_DIR);
+    let cache_path = crate::defs::APP_LABELS_CACHE_PATH.to_string();
     let locale = crate::utils::getprop("persist.sys.locale").unwrap_or_default();
 
     let mut material = String::with_capacity(locale.len() + listed.len() * 64);
@@ -1998,7 +1998,7 @@ pub fn apps_snapshot() -> Vec<(u32, String, String)> {
     // 上百个应用要几百毫秒~数秒，正是「每次打开所有者和用户组都卡顿」的根源。
     // 直接读 packages.list（一次文件读）+ 复用 app_labels.cache 的中文名，毫秒级。
     let mut labels: HashMap<String, String> = HashMap::new();
-    let cache_path = format!("{}/app_labels.cache", crate::defs::WORKING_DIR);
+    let cache_path = crate::defs::APP_LABELS_CACHE_PATH.to_string();
     if let Ok(text) = std::fs::read_to_string(&cache_path) {
         let mut lines = text.lines();
         let _ = lines.next();
@@ -4354,6 +4354,12 @@ fn ensure_state_layout() {
         ("webui.trigger", defs::WEBUI_TRIGGER_PATH),
         ("webui.port", defs::WEBUI_PORT_PATH),
         ("webui.token", defs::WEBUI_TOKEN_PATH),
+        // 网页端设置/缓存统一收进 state/（icon.db 仍保留在 cache/ 里不动）
+        ("webui_jumps.json", defs::WEBUI_JUMPS_PATH),
+        ("webui_quickrun.json", defs::WEBUI_QUICK_RUN_PATH),
+        ("webui_theme.json", defs::WEBUI_THEME_PATH),
+        ("webui_prefs.json", defs::WEBUI_PREFS_PATH),
+        ("app_labels.cache", defs::APP_LABELS_CACHE_PATH),
     ] {
         let new_path: PathBuf = PathBuf::from(canonical);
         let old_path: PathBuf = Path::new(defs::WORKING_DIR).join(name);

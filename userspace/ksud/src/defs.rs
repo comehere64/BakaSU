@@ -1,8 +1,8 @@
 // ---- 网页端新增的顶层状态文件（移植，未改动原有常量）----
-pub const WEBUI_JUMPS_PATH: &str = "/data/adb/ksu/webui_jumps.json";
-pub const WEBUI_QUICK_RUN_PATH: &str = "/data/adb/ksu/webui_quickrun.json";
-pub const WEBUI_THEME_PATH: &str = "/data/adb/ksu/webui_theme.json";
-pub const WEBUI_PREFS_PATH: &str = "/data/adb/ksu/webui_prefs.json";
+pub const WEBUI_JUMPS_PATH: &str = "/data/adb/ksu/state/webui_jumps.json";
+pub const WEBUI_QUICK_RUN_PATH: &str = "/data/adb/ksu/state/webui_quickrun.json";
+pub const WEBUI_THEME_PATH: &str = "/data/adb/ksu/state/webui_theme.json";
+pub const WEBUI_PREFS_PATH: &str = "/data/adb/ksu/state/webui_prefs.json";
 
 #[cfg(target_os = "android")]
 mod android {
@@ -23,6 +23,7 @@ mod android {
     // ---- 以下为移植新增 ----
     pub const ICON_DB_PATH: &str = concatcp!(WORKING_DIR, "cache/icon.db");
     pub const STATE_DIR: &str = concatcp!(WORKING_DIR, "state/");
+    pub const APP_LABELS_CACHE_PATH: &str = concatcp!(STATE_DIR, "app_labels.cache");
     pub const WEBUI_PORT_PATH: &str = concatcp!(STATE_DIR, "webui.port");
     pub const WEBUI_TOKEN_PATH: &str = concatcp!(STATE_DIR, "webui.token");
     pub const WEBUI_TRIGGER_PATH: &str = concatcp!(STATE_DIR, "webui.trigger");

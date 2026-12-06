@@ -1488,8 +1488,13 @@ fn load_json<T: Default>(_path: &str) -> T {
 fn save_json<T: Serialize + ?Sized>(path: &str, value: &T) -> Result<()> {
     use std::os::unix::fs::OpenOptionsExt;
 
-    fs::create_dir_all(crate::defs::WORKING_DIR)
-        .with_context(|| io_context("创建数据目录", Path::new(crate::defs::WORKING_DIR)))?;
+    // 确保目标文件所在目录存在（现在网页端数据都在 state/ 下，不能只建 WORKING_DIR）
+    let target = Path::new(path);
+    if let Some(dir) = target.parent()
+        && !dir.as_os_str().is_empty()
+    {
+        fs::create_dir_all(dir).with_context(|| io_context("创建数据目录", dir))?;
+    }
     let body = serde_json::to_vec_pretty(value)?;
     std::fs::OpenOptions::new()
         .write(true)
