@@ -77,9 +77,9 @@ endif
 
 $(shell cd $(KSU_SRC); [ -f ../.git/shallow ] && $(GIT_BIN) fetch --unshallow)
 KSU_LOCAL_VERSION := $(shell cd $(KSU_SRC); $(GIT_BIN) rev-list --count HEAD)
-# 版本对齐官方 Baka-SU/BakaSU v4.2.0-rc3（35313）。
+# 版本对齐官方 Baka-SU/BakaSU dev（fd147311，35316）。
 # 原来用 rev-list 数提交推算，fork 上多出的提交会把内核版本顶高、和管理器对不上。
-KSU_VERSION := 35313
+KSU_VERSION := 35316
 
 KSU_TAG_NAME    := v4.2.0-rc3
 KSU_COMMIT_SHA  := $(shell cd $(KSU_SRC); $(GIT_BIN) rev-parse --short=8 HEAD 2>/dev/null || echo "unknown")
