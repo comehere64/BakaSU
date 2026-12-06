@@ -24,7 +24,7 @@ API_ID = 21724
 API_HASH = "3e0cb5efcd52300aec5994fdfc5bdc16"
 
 BOT_API_BASE_URL = "http://127.0.0.1:8081"
-NIGHTLY_LINK = "https://nightly.link/Baka-SU/BakaSU/workflows/build-manager/main/Manager-debug.zip"
+NIGHTLY_LINK = "https://nightly.link/comehere64/BakaSU/workflows/build-manager/main/Manager-debug.zip"
 
 asyncio_helper.API_URL = f"{BOT_API_BASE_URL}/bot{{0}}/{{1}}"
 asyncio_helper.FILE_URL = f"{BOT_API_BASE_URL}/file/bot{{0}}/{{1}}"
