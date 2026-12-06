@@ -1391,6 +1391,22 @@ body.modal-open { overflow: hidden; }
 }
 .fx-term-in input::placeholder { color: #6b7c93; }
 .fx-term-in input:focus { outline: none; border-color: #35507a; }
+
+/* 终端全屏（覆盖上面的卡片样式） */
+.fx-term {
+  position: absolute; inset: 0;
+  border: 0; border-radius: 0;
+  box-shadow: none;
+  padding-top: var(--safe-top);
+}
+.fx-term-exit {
+  flex: 0 0 auto; min-height: 30px; padding: 0 10px;
+  border: 1px solid rgba(255, 104, 104, 0.45);
+  border-radius: 8px; background: rgba(255, 90, 90, 0.10);
+  color: #ff8c8c; font-size: 12px; font-family: inherit;
+  cursor: pointer;
+}
+.fx-term-exit:active { background: rgba(255, 90, 90, 0.22); }
 /* ---------- MT 形态的顶栏（在文件管理页面内） ---------- */
 .fx-titlebar {
   display: flex; align-items: center; gap: 2px;
@@ -7431,6 +7447,7 @@ const FX_HTML = `
       </div>
       <div class="fx-term-title" id="fxTermTitle">root@dafeiyu: ~</div>
       <button class="fx-term-copy" type="button" onclick="fxTermCopyAll()">COPY</button>
+      <button class="fx-term-exit" type="button" onclick="fxTermClose()" aria-label="退出终端">✕ 退出</button>
       <div class="fx-term-live"><span class="fx-term-live-dot"></span>LIVE</div>
     </div>
     <pre class="fx-term-out" id="fxTermOut"></pre>
@@ -7928,7 +7945,7 @@ async function fxInstallPaths(paths) {
 
 // ===== 终端（MT 的「打开终端」） =====
 
-const FX_TERM = { id: 0, timer: null, pty: false, buf: '' };
+const FX_TERM = { id: 0, timer: null, pty: false };
 
 /** 打开终端：默认在当前面板的目录里起一个交互式 shell。 */
 async function fxTermOpen(cwd) {
@@ -7948,7 +7965,6 @@ async function fxTermOpen(cwd) {
     const res = await fxPostJSON('/api/shell/open', { cwd: dir });
     FX_TERM.id = res.id;
     FX_TERM.pty = !!res.pty;
-    FX_TERM.buf = '';
     fxTermPoll();
     setTimeout(() => {
       const inp = document.getElementById('fxTermInput');
