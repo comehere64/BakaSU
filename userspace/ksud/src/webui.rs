@@ -3840,12 +3840,37 @@ fn json_body<T: serde::de::DeserializeOwned>(req: &HttpRequest) -> Result<T> {
 
 fn apk_info(req: &HttpRequest) -> Result<serde_json::Value> {
     let archive = query_param(req, "archive").unwrap_or_default();
-    let package = if archive.is_empty() {
-        crate::webui_files::apk_package(&require_param(req, "path")?)?
+    let props = if archive.is_empty() {
+        let path = require_param(req, "path")?;
+        crate::webui_props::apk_props(std::path::Path::new(&path))
     } else {
-        crate::webui_files::apk_package_in_archive(&archive, &require_param(req, "entry")?)?
+        let entry = require_param(req, "entry")?;
+        let data = crate::webui_files::read_archive_entry(
+            &archive,
+            &entry,
+            crate::webui_files::MAX_RAW_BYTES,
+        )?;
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let tmp = std::env::temp_dir().join(format!("ksu_apkinfo_{stamp}.apk"));
+        std::fs::write(&tmp, &data)?;
+        let out = crate::webui_props::apk_props(&tmp);
+        let _ = std::fs::remove_file(&tmp);
+        out
     };
-    Ok(serde_json::json!({ "package": package }))
+    let p = props.unwrap_or_default();
+    Ok(serde_json::json!({
+        "package": p.package,
+        "label": p.label,
+        "version_name": p.version_name,
+        "version_code": p.version_code,
+        "min_sdk": p.min_sdk,
+        "target_sdk": p.target_sdk,
+        "schemes": p.schemes,
+        "cert_sha256": p.cert_sha256,
+        "signed": p.signed,
+    }))
 }
 
 fn rooted<T, R>(

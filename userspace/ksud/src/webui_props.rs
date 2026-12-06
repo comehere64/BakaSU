@@ -373,7 +373,7 @@ fn le_u32(data: &[u8], pos: &mut usize) -> Option<u32> {
 
 // 读不到就是 None —— 调用方据此决定不显示 APK 那一段。
 #[allow(clippy::unnecessary_wraps)]
-fn apk_props(path: &std::path::Path) -> Option<ApkProps> {
+pub fn apk_props(path: &std::path::Path) -> Option<ApkProps> {
     use std::io::Read;
 
     let mut props = ApkProps::default();
