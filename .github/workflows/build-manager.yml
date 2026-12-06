@@ -3,6 +3,9 @@ name: Build Manager
 on:
   workflow_dispatch:
   push:
+    # 仅在分支推送时构建；打 tag 发版交给 release.yml（避免 tag 推送同时触发两份构建）
+    branches:
+      - '**'
     paths:
       - '.github/workflows/build-manager.yml'
       - '.github/workflows/build-lkm.yml'
