@@ -719,7 +719,7 @@ body.modal-open { overflow: hidden; }
 .fx-row.sel .fx-row-name { color: #fff; }
 /* 按压 / 悬停反馈：用固定半透明白，别用会跟随主题变白的 --bg-tertiary，
    否则浅色主题下一按整行发白，很刺眼。 */
-.fx-row, .fx-cell { transition: background 0.14s ease; }
+.fx-row, .fx-cell { transition: background 0.14s ease; touch-action: pan-y; }
 .fx-row:active, .fx-cell:active { background: rgba(255, 255, 255, 0.08); }
 @media (hover: hover) {
   .fx-row:hover, .fx-cell:hover { background: rgba(255, 255, 255, 0.045); }
@@ -6362,8 +6362,12 @@ function fxTouchMove(ev, paneIndex) {
       }
       return;
     }
-    // 纵向挪动就当滚动，取消长按
-    if (Math.abs(dy) > 10) { clearTimeout(d.timer); FX.drag = null; }
+    // 一旦出现明显纵向/反向移动，立刻回弹并取消这次滑动，避免行停在左移状态
+    if (Math.abs(dy) > 12 || dx > 0) {
+      clearTimeout(d.timer);
+      if (d.row) d.row.style.transform = '';
+      FX.drag = null;
+    }
     return;
   }
 
@@ -6396,6 +6400,12 @@ let fxSuppressTimer = null;
 
 function fxTouchEnd() {
   const d = FX.drag;
+  // 兜底：不管 drag 是否被提前取消，都清掉所有残留的左移，杜绝“文件夹卡住”
+  try {
+    document.querySelectorAll('#page-files .fx-row, #page-files .fx-cell').forEach(row => {
+      if (row.style && row.style.transform) row.style.transform = '';
+    });
+  } catch (e) { /* 忽略 */ }
   if (d) {
     clearTimeout(d.timer);
     if (d.row) d.row.style.transform = '';
