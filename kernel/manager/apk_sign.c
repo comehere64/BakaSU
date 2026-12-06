@@ -21,7 +21,9 @@
 #include "manager/apk_sign.h"
 #include "manager/manager_identity.h"
 #include "policy/app_profile.h"
+#ifdef CONFIG_KSU_MULTI_MANAGER_SUPPORT
 #include "feature/dynamic_manager.h"
+#endif
 #include "klog.h" // IWYU pragma: keep
 #include "manager_sign.h"
 #include "compat/kernel_compat.h"
@@ -32,16 +34,17 @@ struct sdesc {
 };
 
 static apk_sign_key_t apk_sign_keys[] = {
-    // 内置常驻的多管理器签名（顺序与 manager_sign.h 对应）
-    { EXPECTED_SIZE_OFFICIAL, EXPECTED_HASH_OFFICIAL },
-    { EXPECTED_SIZE_BAKASU, EXPECTED_HASH_BAKASU },
-    { EXPECTED_SIZE_KOWX712, EXPECTED_HASH_KOWX712 },
-    { EXPECTED_SIZE_JOKER, EXPECTED_HASH_JOKER },
+    { EXPECTED_SIZE_BAKASU, EXPECTED_HASH_BAKASU }, /* Baka-SU/BakaSU */
+    { EXPECTED_SIZE_JOKER, EXPECTED_HASH_JOKER }, /* Joker 自定义签名，内置常驻 */
+#ifdef EXPECTED_PR_BUILD_SIZE
+    { EXPECTED_PR_BUILD_SIZE, EXPECTED_PR_BUILD_HASH }, // PR build random hash
+#endif
+#ifdef CONFIG_KSU_MULTI_MANAGER_SUPPORT
+    { EXPECTED_SIZE_OFFICIAL, EXPECTED_HASH_OFFICIAL }, // tiann/KernelSU
+    { EXPECTED_SIZE_KOWX712, EXPECTED_HASH_KOWX712 }, // KOWX712/KernelSU
+#endif
 #ifdef EXPECTED_SIZE
     { EXPECTED_SIZE, EXPECTED_HASH }, /* CI 传入的主期望值 */
-#endif
-#ifdef EXPECTED_PR_BUILD_SIZE
-    { EXPECTED_PR_BUILD_SIZE, EXPECTED_PR_BUILD_HASH },
 #endif
 };
 
@@ -159,7 +162,7 @@ static bool check_block(struct file *fp, loff_t *pos, loff_t block_end, u8 *matc
     // keep 255, 254, 253 here
     // 255 reserved for dynamic manager
     // 254 reserved for ksu debug
-    // 253 reserved for ksu toolkit
+    // 253 deprecated
     BUILD_BUG_ON(ARRAY_SIZE(apk_sign_keys) >= 253);
     for (i = 0; i < ARRAY_SIZE(apk_sign_keys); i++) {
         sign_key = apk_sign_keys[i];
@@ -171,6 +174,7 @@ static bool check_block(struct file *fp, loff_t *pos, loff_t block_end, u8 *matc
         }
     }
 
+#ifdef CONFIG_KSU_MULTI_MANAGER_SUPPORT
     if (!signature_valid && ksu_is_dynamic_manager_enabled()) {
         sign_key = ksu_get_dynamic_manager_sign();
         if (certificate_size == sign_key.size && strcmp(sign_key.sha256, hash_str) == 0) {
@@ -179,6 +183,7 @@ static bool check_block(struct file *fp, loff_t *pos, loff_t block_end, u8 *matc
             signature_valid = true;
         }
     }
+#endif
     return signature_valid;
 }
 
@@ -424,17 +429,5 @@ int get_pkg_from_apk_path(char *pkg, const char *path)
 
 bool is_manager_apk(char *path, u8 *signature_index)
 {
-#ifdef KSU_MANAGER_PACKAGE
-    char pkg[KSU_MAX_PACKAGE_NAME];
-    if (get_pkg_from_apk_path(pkg, path) < 0) {
-        pr_err("Failed to get package name from apk path: %s\n", path);
-        return false;
-    }
-
-    // pkg is `<real package>`
-    if (strncmp(pkg, KSU_MANAGER_PACKAGE, sizeof(KSU_MANAGER_PACKAGE))) {
-        return false;
-    }
-#endif
     return check_v2_signature(path, signature_index);
 }
