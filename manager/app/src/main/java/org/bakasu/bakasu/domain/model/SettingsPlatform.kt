@@ -20,7 +20,7 @@ data class SettingsPlatformSnapshot(
     val systemDpi: Int = 0,
     val currentDpi: Int = 0,
     val checkManagerUpdate: Boolean = true,
-    val checkBetaUpdate: Boolean = true,
+    val checkBetaUpdate: Boolean = false,
     val checkModuleUpdate: Boolean = true,
     val autoJailbreakEnabled: Boolean = false,
     val useBuiltinMonoFont: Boolean = false,

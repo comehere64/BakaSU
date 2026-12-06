@@ -83,7 +83,7 @@ class SettingsPlatformRepository(
             systemDpi = systemDpi,
             currentDpi = currentDpi,
             checkManagerUpdate = settings.getBoolean("check_update", true),
-            checkBetaUpdate = settings.getBoolean("check_beta_update", true),
+            checkBetaUpdate = settings.getBoolean("check_beta_update", false),
             checkModuleUpdate = loadModuleUpdatePreference(),
             autoJailbreakEnabled = settings.getBoolean("auto_jailbreak", false),
             useBuiltinMonoFont = themeConfig.useBuiltinMonoFont,

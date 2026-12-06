@@ -1777,7 +1777,7 @@ body.fx-editing { overflow: hidden; }
       </div>
       <div class="section-title">关于</div>
       <div class="card">
-        <div class="pref-item" onclick="showToast('已是最新版本')">
+        <div class="pref-item" onclick="fxCheckUpdate()">
           <div class="pref-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
           </div>
@@ -2645,6 +2645,39 @@ fmSyncNavIndex('home');
 fmInitNavGlass();
 
 let toastTimer;
+async function fxCheckUpdate() {
+  const el = document.getElementById('versionInfo');
+  const cur = parseInt(String((systemInfoCache && systemInfoCache.version) || '').replace(/\D/g, ''), 10) || 0;
+  const prev = el ? el.textContent : '';
+  if (el) el.textContent = '检查中…';
+  const repo = 'comehere64/BakaSU';
+  try {
+    const res = await fetch('https://api.github.com/repos/' + repo + '/releases?per_page=14', { headers: { 'Accept': 'application/vnd.github+json' } });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const list = await res.json();
+    let best = null;
+    (Array.isArray(list) ? list : []).forEach(function (rel) {
+      (rel.assets || []).forEach(function (a) {
+        const m = /^BakaSU_(.+)_(\d+)-(arm64-v8a|armeabi-v7a|x86_64|riscv64|universal)-release\.apk$/.exec(a.name || '');
+        if (!m) return;
+        const code = parseInt(m[2], 10) || 0;
+        if (!best || code > best.code) best = { code: code, name: m[1], tag: rel.tag_name, url: rel.html_url, apk: a.browser_download_url };
+      });
+    });
+    if (!best) { if (el) el.textContent = '暂无发行版'; fxToast('未找到发行版'); return; }
+    if (best.code > cur) {
+      if (el) el.textContent = '发现新版本 ' + best.name + '（' + best.code + '）';
+      fxToast('发现新版本 ' + best.name + '，正在打开下载页…');
+      try { window.open(best.url, '_blank'); } catch (e) {}
+    } else {
+      if (el) el.textContent = '已是最新（v' + (cur || best.code) + '）';
+      fxToast('已是最新版本');
+    }
+  } catch (e) {
+    if (el) el.textContent = prev || '检查失败';
+    fxToast('检查更新失败：' + e.message);
+  }
+}
 function showToast(msg) {
   const toast = document.getElementById('toast');
   toast.textContent = msg;
