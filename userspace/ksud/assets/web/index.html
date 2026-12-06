@@ -1584,6 +1584,8 @@ body.fx-editing { overflow: hidden; }
 .fx-ed-pos { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
 .fx-ed-body { flex: 1 1 auto; min-height: 0; position: relative; }
 .fx-ed-body .ace_editor { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+/* 当前命中：选区染成绿色，和其余绿色高亮一起，整体都是“目标绿” */
+#fxEditor .ace_selection { background: rgba(0, 230, 118, 0.55) !important; }
 .fx-ed-body .fx-ace-fallback { width: 100%; height: 100%; box-sizing: border-box; }
 .fx-ed-symbols { flex: 0 0 auto; display: flex; border-top: 1px solid #333; background: #25282c; padding-bottom: var(--safe-bottom); }
 .fx-ed-symbols button { flex: 1 1 0; height: 44px; border: 0; background: transparent; color: #d0d0d4; font-size: 17px; font-family: ui-monospace, Menlo, Consolas, monospace; cursor: pointer; }
@@ -1594,17 +1596,17 @@ body.fx-editing { overflow: hidden; }
 .fx-ed-sr-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: #9a9a9e; }
 .fx-ed-sr-opts { display: flex; gap: 6px; }
 .fx-ed-sr-opt { min-width: 30px; height: 26px; padding: 0 6px; border: 0; border-radius: 6px; background: rgba(255,255,255,0.08); color: #cfcfd4; font-size: 11px; font-family: ui-monospace, Menlo, Consolas, monospace; cursor: pointer; }
-.fx-ed-sr-opt.on { background: #4d9cf5; color: #fff; }
+.fx-ed-sr-opt.on { background: #2ecc71; color: #08210f; font-weight: 600; }
 .fx-ed-sr-row { display: flex; }
 .fx-ed-sr-row input { flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid #3a3a3e; border-radius: 8px; background: #1d1f21; color: #e8e8ea; font-size: 13px; font-family: inherit; outline: none; }
-.fx-ed-sr-row input:focus { border-color: #4d9cf5; }
+.fx-ed-sr-row input:focus { border-color: #2ecc71; }
 .fx-ed-sr-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .fx-ed-sr-btns button { flex: 1 1 0; min-width: 48px; height: 32px; border: 0; border-radius: 8px; background: rgba(255,255,255,0.10); color: #e8e8ea; font-size: 12.5px; font-family: inherit; cursor: pointer; }
 .fx-ed-sr-btns button:active { background: rgba(255,255,255,0.2); }
-.ace_marker-layer .ace-ed-match { background: rgba(255,196,0,0.30); border-radius: 2px; }
-.ace_marker-layer .ace-ed-active { background: rgba(255,120,0,0.55); border-radius: 2px; }
-/* 命中的内容直接着色（Ace 动态高亮，坐标随渲染精算，不会错行） */
-.ace_marker-layer .fx-ed-hl, .fx-ed-hl { background: rgba(255,196,0,0.38); border-radius: 2px; }
+/* 搜索命中：绿色高亮，和“非目标内容”一眼区分开（Ace 动态高亮，坐标随渲染精算，不会错行） */
+.ace_marker-layer .fx-ed-hl, .fx-ed-hl { background: rgba(46, 204, 113, 0.45); border-radius: 2px; box-shadow: 0 0 0 1px rgba(46, 204, 113, 0.65) inset; }
+.ace_marker-layer .ace-ed-match { background: rgba(46, 204, 113, 0.40); border-radius: 2px; }
+.ace_marker-layer .ace-ed-active { background: rgba(0, 230, 118, 0.62); border-radius: 2px; }
 .fx-ck-gear {
   position: absolute; top: 6px; right: 40px; width: 32px; height: 32px;
   border: 0; border-radius: 50%; background: transparent; color: #9a9a9e;
@@ -7735,42 +7737,53 @@ function fxOpenWithSheet(entry) {
 }
 
 // ===== 文本编辑 =====
-/* ===== Ace 编辑器（离线内联）· MT 风格全屏页 ===== */
+/* ===== 文本编辑器（Ace 内联）· MT 风格全屏页 · 重写版 =====
+ * 结构：顶栏(7) / 状态栏 / 编辑区 / 搜索替换面板 / 符号栏
+ * 搜索命中：绿色动态高亮(session.highlight，随渲染精算坐标)，当前命中用选区强调；
+ *          不再使用会在布局未就绪时错位的静态 addMarker。
+ */
 let FX_ACE = null;
-let FX_ACE_FONT = 13;
-let FX_ED = null; // { path, readonly, archive, entry, label, eol, smooth, completion, hist, histIdx }
-const FX_SR = { matches: [], idx: -1, markers: [], active: null, case: false, word: false, regex: false, wrap: true };
+let FX_ED = null; // { path, readonly, archive, entry, label, eol, mode, smooth, completion, wrap, font, tab, fallback, editor, hist, histIdx }
+const FX_SR = { matches: [], idx: -1, case: false, word: false, regex: false, wrap: true };
 
-function fxDestroyAce() { if (FX_ACE) { try { FX_ACE.destroy(); } catch (e) {} FX_ACE = null; } }
+/* ---------- 语法识别 ---------- */
 function fxAceModeFor(path) {
   try { const m = ace.require('ace/ext/modelist'); const g = m.getModeForPath(path || ''); if (g && g.mode) return g.mode; } catch (e) {}
-  const ext = (String(path).match(/\.([^.\/]+)$/) || [])[1] || '';
-  const map = { sh:'ace/mode/sh', bash:'ace/mode/sh', zsh:'ace/mode/sh', json:'ace/mode/json', xml:'ace/mode/xml',
-    ini:'ace/mode/ini', conf:'ace/mode/ini', properties:'ace/mode/properties', prop:'ace/mode/properties',
-    yaml:'ace/mode/yaml', yml:'ace/mode/yaml', py:'ace/mode/python', js:'ace/mode/javascript',
-    rs:'ace/mode/rust', md:'ace/mode/markdown', txt:'ace/mode/text', log:'ace/mode/text' };
+  const ext = (String(path).match(/\.([^.\\/]+)$/) || [])[1] || '';
+  const map = { sh: 'ace/mode/sh', bash: 'ace/mode/sh', zsh: 'ace/mode/sh', json: 'ace/mode/json', xml: 'ace/mode/xml',
+    ini: 'ace/mode/ini', conf: 'ace/mode/ini', properties: 'ace/mode/properties', prop: 'ace/mode/properties',
+    yaml: 'ace/mode/yaml', yml: 'ace/mode/yaml', py: 'ace/mode/python', js: 'ace/mode/javascript', ts: 'ace/mode/typescript',
+    rs: 'ace/mode/rust', md: 'ace/mode/markdown', markdown: 'ace/mode/markdown', txt: 'ace/mode/text', log: 'ace/mode/text',
+    html: 'ace/mode/html', htm: 'ace/mode/html', css: 'ace/mode/css', java: 'ace/mode/java', kt: 'ace/mode/kotlin',
+    c: 'ace/mode/c_cpp', h: 'ace/mode/c_cpp', cpp: 'ace/mode/c_cpp' };
   return map[ext.toLowerCase()] || 'ace/mode/text';
 }
-function fxMakeAce(host, path, text, readonly) {
+
+/* ---------- 创建 Ace 实例（文件比对也复用：第 5 参 opts 可缺省） ---------- */
+function fxMakeAce(host, path, text, readonly, opts) {
+  opts = opts || {};
+  const font = opts.font || 13, tab = opts.tab || 2, wrap = !!opts.wrap;
   try { ace.config.set('basePath', ''); } catch (e) {}
   try { ace.config.set('loadWorkerFromBlob', false); } catch (e) {}
   const ed = ace.edit(host);
   ed.setTheme('ace/theme/tomorrow_night');
-  try { ed.session.setMode(FX_ED && FX_ED.mode ? FX_ED.mode : fxAceModeFor(path)); } catch (e) {}
+  try { ed.session.setMode(opts.mode || fxAceModeFor(path)); } catch (e) {}
   ed.setOptions({
-    fontSize: FX_ACE_FONT + 'px', showPrintMargin: false, useWorker: false, tabSize: 2,
-    wrap: false, showFoldWidgets: true, displayIndentGuides: true,
+    fontSize: font + 'px', showPrintMargin: false, useWorker: false, tabSize: tab,
+    wrap: wrap, showFoldWidgets: true, displayIndentGuides: true,
     highlightActiveLine: !readonly, showGutter: true,
     enableTouchScroll: true, scrollPastEnd: 0.4, tooltipFollowsMouse: false,
     autoScrollEditorIntoView: true, behavioursEnabled: true,
   });
-  try { ed.session.setUseSoftTabs(true); ed.renderer.setPadding(8); ed.renderer.setScrollMargin(6, 6); } catch (e) {}
+  try { ed.session.setUseSoftTabs(true); ed.renderer.setPadding(8); ed.renderer.setScrollMargin(4, 4); } catch (e) {}
   ed.setValue(text == null ? '' : String(text), -1);
   ed.clearSelection();
   if (readonly) ed.setReadOnly(true);
   return ed;
 }
+function fxDestroyAce() { if (FX_ACE) { try { FX_ACE.destroy(); } catch (e) {} FX_ACE = null; } }
 
+/* ---------- 编辑器 DOM ---------- */
 const FX_ED_HTML = `
   <div class="fx-ed-top">
     <button class="fx-ed-btn" type="button" onclick="fxEdMenu()" aria-label="菜单">${icon('menu', 24)}</button>
@@ -7790,12 +7803,12 @@ const FX_ED_HTML = `
       <span class="fx-ed-sr-opts">
         <button class="fx-ed-sr-opt" id="fxSrCase" type="button" onclick="fxEdSrToggle('case')" title="区分大小写">Cc</button>
         <button class="fx-ed-sr-opt" id="fxSrWord" type="button" onclick="fxEdSrToggle('word')" title="全词匹配">W</button>
-        <button class="fx-ed-sr-opt" id="fxSrRegex" type="button" onclick="fxEdSrToggle('regex')" title="正则">.*</button>
+        <button class="fx-ed-sr-opt" id="fxSrRegex" type="button" onclick="fxEdSrToggle('regex')" title="正则表达式">.*</button>
         <button class="fx-ed-sr-opt" id="fxSrWrap" type="button" onclick="fxEdSrToggle('wrap')" title="循环查找">NF</button>
       </span>
     </div>
     <div class="fx-ed-sr-row"><input id="fxEdFind" type="text" placeholder="查找" autocomplete="off" spellcheck="false"></div>
-    <div class="fx-ed-sr-row"><input id="fxEdReplace" type="text" placeholder="替换" autocomplete="off" spellcheck="false"></div>
+    <div class="fx-ed-sr-row"><input id="fxEdReplace" type="text" placeholder="替换为" autocomplete="off" spellcheck="false"></div>
     <div class="fx-ed-sr-btns">
       <button type="button" onclick="fxEdSrGo(-1)">上个</button>
       <button type="button" onclick="fxEdSrGo(1)">下个</button>
@@ -7814,6 +7827,10 @@ const FX_ED_HTML = `
     <button type="button" onclick="fxEdIns('&lt;')">&lt;</button>
   </div>`;
 
+function fxEdSrSync() {
+  const m = { fxSrCase: 'case', fxSrWord: 'word', fxSrRegex: 'regex', fxSrWrap: 'wrap' };
+  Object.keys(m).forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('on', !!FX_SR[m[id]]); });
+}
 function fxEnsureEditor() {
   let el = document.getElementById('fxEditor');
   if (!el) {
@@ -7822,22 +7839,21 @@ function fxEnsureEditor() {
     el.innerHTML = FX_ED_HTML;
     document.body.appendChild(el);
     const find = document.getElementById('fxEdFind');
-    if (find) {
-      find.addEventListener('input', fxEdSearchRun);
-      const rep = document.getElementById('fxEdReplace');
-      if (rep) rep.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fxEdReplaceOne(); } });
-    }
+    if (find) find.addEventListener('input', fxEdSearchRun);
+    const rep = document.getElementById('fxEdReplace');
+    if (rep) rep.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fxEdReplaceOne(); } });
   }
   return el;
 }
+
+/* ---------- 状态栏 / 光标位置历史 ---------- */
 function fxEdStatus() {
-  const pos = document.getElementById('fxEdPos');
-  if (!pos) return;
+  const pos = document.getElementById('fxEdPos'); if (!pos) return;
   if (FX_ACE) {
-    const p = FX_ACE.getCursorPosition();
-    let sel = '';
-    try { const n = FX_ACE.getSelectedText().length; if (n > 0) sel = ' (' + n + ')'; } catch (e) {}
-    pos.textContent = (p.row + 1) + ':' + (p.column + 1) + sel + '  UTF-8';
+    let p = { row: 0, column: 0 }, sel = 0;
+    try { p = FX_ACE.getCursorPosition(); sel = FX_ACE.getSelectedText().length; } catch (e) {}
+    pos.textContent = (p.row + 1) + ':' + (p.column + 1) + (sel > 0 ? ' (' + sel + ')' : '')
+      + (FX_ED && FX_ED.readonly ? '  只读' : '') + '  UTF-8' + (FX_ED && FX_ED.eol === 'CRLF' ? '  CRLF' : '');
   } else if (FX_ED && FX_ED.fallback) {
     const ta = FX_ED.fallback;
     const before = ta.value.slice(0, ta.selectionStart || 0).split('\n');
@@ -7845,53 +7861,58 @@ function fxEdStatus() {
   }
 }
 function fxEdRecordPos() {
-  if (!FX_ACE || !FX_ED) return;
+  if (!FX_ACE || !FX_ED || !FX_ED.hist) return;
   const p = FX_ACE.getCursorPosition();
   const h = FX_ED.hist;
-  if (!h.length || h[h.length - 1].row !== p.row || h[h.length - 1].column !== p.column) {
+  const last = h[h.length - 1];
+  if (!last || last.row !== p.row || last.column !== p.column) {
     h.push({ row: p.row, column: p.column });
-    if (h.length > 60) h.shift();
+    if (h.length > 80) h.shift();
     FX_ED.histIdx = h.length - 1;
   }
 }
 function fxEdPosNav(dir) {
-  if (!FX_ACE || !FX_ED || !FX_ED.hist.length) return;
+  if (!FX_ACE || !FX_ED || !FX_ED.hist || !FX_ED.hist.length) { fxToast('暂无位置记录'); return; }
   FX_ED.histIdx = Math.max(0, Math.min(FX_ED.hist.length - 1, FX_ED.histIdx + dir));
   const p = FX_ED.hist[FX_ED.histIdx];
-  FX_ACE.gotoLine(p.row + 1, p.column, true);
+  try { FX_ACE.gotoLine(p.row + 1, p.column, true); } catch (e) {}
 }
+
+/* ---------- 打开 / 关闭 ---------- */
 async function fxEditorOpen(path, readonly, opt) {
   opt = opt || {};
   let text = '';
   try {
-    if (opt.archive) {
-      const res = await fxApi('/api/fs/archive/read?archive=' + encodeURIComponent(opt.archive) + '&entry=' + encodeURIComponent(opt.entry || path));
-      text = typeof res === 'string' ? res : (res && res.content) || '';
-    } else {
-      const res = await fxApi('/api/fs/read?path=' + encodeURIComponent(path));
-      text = typeof res === 'string' ? res : (res && res.content) || '';
-    }
-  } catch (e) { fxToast('读取失败：' + e.message); return; }
+    const url = opt.archive
+      ? '/api/fs/archive/read?archive=' + encodeURIComponent(opt.archive) + '&entry=' + encodeURIComponent(opt.entry || path)
+      : '/api/fs/read?path=' + encodeURIComponent(path);
+    const res = await fxApi(url);
+    text = typeof res === 'string' ? res : (res && res.content) || '';
+  } catch (e) { fxToast('读取失败：' + e.message); return false; }
   const el = fxEnsureEditor();
-  const eol = text.indexOf('\r\n') >= 0 ? 'CRLF' : 'LF';
-  FX_ED = { path, readonly: !!readonly, archive: opt.archive || '', entry: opt.entry || '', label: opt.label || '',
-    eol, mode: '', smooth: false, completion: false, fallback: null, editor: null, hist: [], histIdx: -1 };
+  FX_ED = { path: path, readonly: !!readonly, archive: opt.archive || '', entry: opt.entry || '', label: opt.label || '',
+    eol: text.indexOf('\r\n') >= 0 ? 'CRLF' : 'LF', mode: '', smooth: false, completion: false,
+    wrap: false, font: 13, tab: 2, fallback: null, editor: null, hist: [], histIdx: -1 };
   const nameEl = document.getElementById('fxEdName');
-  if (nameEl) nameEl.textContent = opt.label || path.split('/').pop();
-  const body = document.getElementById('fxEdBody');
-  body.innerHTML = '';
-  document.getElementById('fxEdSearch').classList.remove('show');
-  el.classList.add('show');
-  document.body.classList.add('fx-editing');
+  if (nameEl) nameEl.textContent = opt.label || String(path).split('/').pop();
+  const body = document.getElementById('fxEdBody'); if (body) body.innerHTML = '';
+  const s = document.getElementById('fxEdSearch'); if (s) s.classList.remove('show');
+  FX_SR.matches = []; FX_SR.idx = -1;
+  fxEdSrSync(); fxEdSearchLabel();
+  el.classList.add('show'); document.body.classList.add('fx-editing');
   try {
     if (!window.ace) throw new Error('no ace');
-    const ed = fxMakeAce(body, path, text, !!readonly);
+    const ed = fxMakeAce(body, path, text, !!readonly, { font: FX_ED.font, tab: FX_ED.tab, wrap: FX_ED.wrap });
     FX_ACE = ed; FX_ED.editor = ed;
-    FX_ACE_FONT = 13;
     ed.on('changeStatus', fxEdStatus);
     try {
       ed.selection.on('changeSelection', () => { fxEdStatus(); fxEdRecordPos(); });
       ed.selection.on('changeCursor', fxEdStatus);
+    } catch (e) {}
+    try {
+      ed.commands.addCommand({ name: 'fxFindOpen', bindKey: { win: 'Ctrl-F', mac: 'Cmd-F' }, exec: () => fxEdSearchOpen() });
+      ed.commands.addCommand({ name: 'fxFindNext', bindKey: { win: 'F3', mac: 'F3' }, exec: () => fxEdSrGo(1) });
+      ed.commands.addCommand({ name: 'fxFindPrev', bindKey: { win: 'Shift-F3', mac: 'Shift-F3' }, exec: () => fxEdSrGo(-1) });
     } catch (e) {}
     fxEdStatus();
     setTimeout(() => { try { ed.resize(true); } catch (e) {} }, 60);
@@ -7900,46 +7921,36 @@ async function fxEditorOpen(path, readonly, opt) {
     body.innerHTML = '<textarea class="fx-ace-fallback" id="fxEditArea" spellcheck="false"></textarea>';
     const ta = document.getElementById('fxEditArea');
     if (ta) { ta.value = text; ta.addEventListener('input', fxEdStatus); ta.addEventListener('keyup', fxEdStatus); ta.addEventListener('click', fxEdStatus); }
-    FX_ED.fallback = ta;
-    fxEdStatus();
+    FX_ED.fallback = ta; fxEdStatus();
   }
+  return true;
 }
 function fxEdClose() {
-  const el = document.getElementById('fxEditor');
-  if (el) el.classList.remove('show');
-  document.body.classList.remove('fx-editing');
   fxEdSearchClose();
+  const el = document.getElementById('fxEditor'); if (el) el.classList.remove('show');
+  document.body.classList.remove('fx-editing');
   fxDestroyAce();
-  const body = document.getElementById('fxEdBody');
-  if (body) body.innerHTML = '';
-  FX_ED = null;
+  const body = document.getElementById('fxEdBody'); if (body) body.innerHTML = '';
+  FX_ED = null; FX_SR.matches = []; FX_SR.idx = -1;
 }
-function fxEdContent() {
-  return FX_ACE ? FX_ACE.getValue() : (FX_ED && FX_ED.fallback ? FX_ED.fallback.value : null);
-}
-function fxEdApplyEol(v) {
-  if (!FX_ED) return v;
-  if (FX_ED.eol === 'CRLF') return String(v).replace(/\r?\n/g, '\r\n');
-  return String(v).replace(/\r\n/g, '\n');
-}
+
+/* ---------- 内容 / 保存 ---------- */
+function fxEdContent() { return FX_ACE ? FX_ACE.getValue() : (FX_ED && FX_ED.fallback ? FX_ED.fallback.value : null); }
+function fxEdApplyEol(v) { if (!FX_ED) return v; return FX_ED.eol === 'CRLF' ? String(v).replace(/\r?\n/g, '\r\n') : String(v).replace(/\r\n/g, '\n'); }
 async function fxEdSave() {
   if (!FX_ED) return false;
   if (FX_ED.readonly) { fxToast('只读模式，不能保存'); return false; }
-  const raw = fxEdContent();
-  if (raw === null) return false;
+  const raw = fxEdContent(); if (raw === null) return false;
   const v = fxEdApplyEol(raw);
   try {
-    if (FX_ED.archive) {
-      await fxPostJSON('/api/fs/archive/write', { archive: FX_ED.archive, entry: FX_ED.entry, content: v });
-      fxToast('已保存到压缩包');
-    } else {
-      await fxPostJSON('/api/fs/write', { path: FX_ED.path, content: v });
-      fxToast('已保存');
-    }
-    fxLoad(FX.active);
+    if (FX_ED.archive) { await fxPostJSON('/api/fs/archive/write', { archive: FX_ED.archive, entry: FX_ED.entry, content: v }); fxToast('已保存到压缩包'); }
+    else { await fxPostJSON('/api/fs/write', { path: FX_ED.path, content: v }); fxToast('已保存'); }
+    try { fxLoad(FX.active); } catch (e) {}
     return true;
   } catch (e) { fxToast('保存失败：' + e.message); return false; }
 }
+
+/* ---------- 基础操作 ---------- */
 function fxEdUndo() { if (FX_ACE) { FX_ACE.undo(); FX_ACE.focus(); } }
 function fxEdRedo() { if (FX_ACE) { FX_ACE.redo(); FX_ACE.focus(); } }
 function fxEdEdit() { if (FX_ACE) { try { FX_ACE.focus(); } catch (e) {} } else if (FX_ED && FX_ED.fallback) FX_ED.fallback.focus(); }
@@ -7949,36 +7960,35 @@ function fxEdIns(ch) {
   else if (FX_ED.fallback) {
     const ta = FX_ED.fallback, a = ta.selectionStart, b = ta.selectionEnd;
     ta.value = ta.value.slice(0, a) + ch + ta.value.slice(b);
-    ta.selectionStart = ta.selectionEnd = a + ch.length;
-    ta.focus(); fxEdStatus();
+    ta.selectionStart = ta.selectionEnd = a + ch.length; ta.focus(); fxEdStatus();
   }
 }
-function fxAceFind() { fxEdSearchOpen(); }
 async function fxAceGoto() {
   if (!FX_ACE) return;
   const n = await fxPrompt('转到指定行', '行号', '');
   const line = parseInt(n, 10);
   if (line > 0) { try { FX_ACE.gotoLine(line, 0, true); FX_ACE.focus(); } catch (e) {} }
 }
+function fxAceFind() { fxEdSearchOpen(); }
 function fxAceWrap() { fxEdToggleWrap(); }
 function fxAceFont(delta) { fxEdFont(delta); }
 function fxEdFont(d) {
-  FX_ACE_FONT = Math.max(10, Math.min(26, FX_ACE_FONT + d));
-  if (FX_ACE) { try { FX_ACE.setFontSize(FX_ACE_FONT + 'px'); FX_ACE.resize(true); } catch (e) {} }
-  fxToast('字号 ' + FX_ACE_FONT);
+  if (!FX_ED) return;
+  FX_ED.font = Math.max(10, Math.min(28, (FX_ED.font || 13) + d));
+  if (FX_ACE) { try { FX_ACE.setFontSize(FX_ED.font + 'px'); FX_ACE.resize(true); } catch (e) {} }
+  fxToast('字号 ' + FX_ED.font);
 }
 function fxEdToggleWrap() {
-  if (!FX_ACE) return;
-  const on = !FX_ACE.session.getUseWrapMode();
-  FX_ACE.session.setUseWrapMode(on);
-  fxToast(on ? '自动换行：开' : '自动换行：关');
-  if (typeof fxEdMenu === 'function' && document.getElementById('fxSheetHost') && document.getElementById('fxSheetHost').innerHTML) fxEdMenu();
+  if (!FX_ED) return;
+  FX_ED.wrap = !FX_ED.wrap;
+  if (FX_ACE) { try { FX_ACE.session.setUseWrapMode(FX_ED.wrap); FX_ACE.resize(true); } catch (e) {} }
+  fxToast('自动换行：' + (FX_ED.wrap ? '开' : '关'));
 }
 function fxEdToggleReadonly() {
   if (!FX_ED) return;
   FX_ED.readonly = !FX_ED.readonly;
-  if (FX_ACE) try { FX_ACE.setReadOnly(FX_ED.readonly); } catch (e) {}
-  fxToast(FX_ED.readonly ? '只读模式：开' : '只读模式：关');
+  if (FX_ACE) { try { FX_ACE.setReadOnly(FX_ED.readonly); } catch (e) {} }
+  fxEdStatus(); fxToast('只读模式：' + (FX_ED.readonly ? '开' : '关'));
 }
 function fxEdToggleSmooth() {
   if (!FX_ED) return;
@@ -7993,181 +8003,162 @@ function fxEdToggleCompletion() {
     ace.require('ace/ext/language_tools');
     if (FX_ACE) FX_ACE.setOptions({ enableBasicAutocompletion: FX_ED.completion, enableLiveAutocompletion: FX_ED.completion });
     fxToast('代码补全：' + (FX_ED.completion ? '开' : '关'));
-  } catch (e) {
-    FX_ED.completion = false;
-    fxToast('当前环境不支持代码补全');
-  }
+  } catch (e) { FX_ED.completion = false; fxToast('当前环境不支持代码补全'); }
 }
+
+/* ---------- 另存 / 重载 / 编码 / 换行符 / 统计 ---------- */
 async function fxEdSaveAs() {
   if (!FX_ED) return;
   const v = fxEdContent(); if (v === null) return;
   const to = await fxPrompt('另存为', '新文件路径', FX_ED.path || '');
   if (!to) return;
-  try {
-    await fxPostJSON('/api/fs/write', { path: to, content: fxEdApplyEol(v) });
-    fxToast('已另存为 ' + to);
-  } catch (e) { fxToast('另存为失败：' + e.message); }
+  try { await fxPostJSON('/api/fs/write', { path: to, content: fxEdApplyEol(v) }); fxToast('已另存为 ' + to); }
+  catch (e) { fxToast('另存为失败：' + e.message); }
 }
 async function fxEdReload() {
   if (!FX_ED) return;
   try {
-    const res = FX_ED.archive
-      ? await fxApi('/api/fs/archive/read?archive=' + encodeURIComponent(FX_ED.archive) + '&entry=' + encodeURIComponent(FX_ED.entry))
-      : await fxApi('/api/fs/read?path=' + encodeURIComponent(FX_ED.path));
+    const url = FX_ED.archive
+      ? '/api/fs/archive/read?archive=' + encodeURIComponent(FX_ED.archive) + '&entry=' + encodeURIComponent(FX_ED.entry)
+      : '/api/fs/read?path=' + encodeURIComponent(FX_ED.path);
+    const res = await fxApi(url);
     const text = typeof res === 'string' ? res : (res && res.content) || '';
     FX_ED.eol = text.indexOf('\r\n') >= 0 ? 'CRLF' : 'LF';
     if (FX_ACE) { FX_ACE.setValue(text, -1); FX_ACE.clearSelection(); } else if (FX_ED.fallback) FX_ED.fallback.value = text;
-    fxToast('已重新加载');
+    fxEdStatus(); fxToast('已重新加载');
   } catch (e) { fxToast('重新加载失败：' + e.message); }
 }
 function fxEdEncodingReload() { fxToast('编码重载：当前仅支持 UTF-8'); }
 function fxEdEncodingSave() { fxToast('保存编码：当前固定 UTF-8'); }
 function fxEdEolSheet() {
   const cur = FX_ED ? FX_ED.eol : 'LF';
-  const items = ['LF', 'CRLF'].map(v => ({ icon:'text', label: v + (v===cur?'（当前）':''), onclick:`fxSheetClose();fxEdSetEol('${v}')` }));
-  fxSheet(sheetHTML({ title: '换行符', items, side:'left' }));
+  const items = ['LF', 'CRLF'].map(v => ({ icon: 'text', label: v + (v === cur ? '（当前）' : ''), onclick: `fxSheetClose();fxEdSetEol('${v}')` }));
+  fxSheet(sheetHTML({ title: '换行符', items, side: 'left' }));
 }
-function fxEdSetEol(v) { if (FX_ED) { FX_ED.eol = v; fxToast('换行符：' + v); } }
+function fxEdSetEol(v) { if (FX_ED) { FX_ED.eol = v; fxEdStatus(); fxToast('换行符：' + v); } }
 function fxEdStats() {
   const text = fxEdContent() || '';
-  const lines = text.split('\n').length;
+  const lines = text.length ? text.split('\n').length : 1;
   const chars = text.length;
   const words = (text.match(/[A-Za-z0-9_\u4e00-\u9fa5]+/g) || []).length;
-  fxModal({ title:'统计', body:`<div class="fx-attr"><div class="fx-kv"><div class="fx-kv-k">行数</div><div class="fx-kv-v">${lines}</div></div><div class="fx-kv"><div class="fx-kv-k">字符</div><div class="fx-kv-v">${chars}</div></div><div class="fx-kv"><div class="fx-kv-k">词数</div><div class="fx-kv-v">${words}</div></div></div>`, buttons:[{label:'关闭',value:true,primary:true}], onOpen:root=>{const d=root.querySelector('.fx-dlg'); if(d)d.classList.add('is-dark');} });
+  fxModal({ title: '统计', body: `<div class="fx-attr"><div class="fx-kv"><div class="fx-kv-k">行数</div><div class="fx-kv-v">${lines}</div></div><div class="fx-kv"><div class="fx-kv-k">字符</div><div class="fx-kv-v">${chars}</div></div><div class="fx-kv"><div class="fx-kv-k">词数</div><div class="fx-kv-v">${words}</div></div></div>`, buttons: [{ label: '关闭', value: true, primary: true }], onOpen: root => { const d = root.querySelector('.fx-dlg'); if (d) d.classList.add('is-dark'); } });
 }
+
+/* ---------- 菜单 ---------- */
 function fxEdFileMenu() {
   const items = [
-    { icon:'save', label:'另存为', onclick:'fxSheetClose();fxEdSaveAs()' },
-    { icon:'refresh', label:'重新加载文件', onclick:'fxSheetClose();fxEdReload()' },
-    { icon:'refresh', label:'指定编码重新加载', onclick:'fxSheetClose();fxEdEncodingReload()' },
-    { icon:'save', label:'指定保存的编码', onclick:'fxSheetClose();fxEdEncodingSave()' },
-    { icon:'text', label:'换行符', sub: FX_ED ? FX_ED.eol : 'LF', hasSub:true, onclick:'fxSheetClose();fxEdEolSheet()' },
-    { icon:'info', label:'统计', onclick:'fxSheetClose();fxEdStats()' },
+    { icon: 'save', label: '另存为', onclick: 'fxSheetClose();fxEdSaveAs()' },
+    { icon: 'refresh', label: '重新加载文件', onclick: 'fxSheetClose();fxEdReload()' },
+    { icon: 'refresh', label: '指定编码重新加载', onclick: 'fxSheetClose();fxEdEncodingReload()' },
+    { icon: 'save', label: '指定保存的编码', onclick: 'fxSheetClose();fxEdEncodingSave()' },
+    { icon: 'text', label: '换行符', sub: FX_ED ? FX_ED.eol : 'LF', hasSub: true, onclick: 'fxSheetClose();fxEdEolSheet()' },
+    { icon: 'info', label: '统计', onclick: 'fxSheetClose();fxEdStats()' },
   ];
-  fxSheet(sheetHTML({ title:'文件', items, side:'left' }));
+  fxSheet(sheetHTML({ title: '文件', items, side: 'left' }));
 }
 function fxEdSyntaxMenu() {
   const modes = [
-    ['自动',''], ['Text','ace/mode/text'], ['Shell','ace/mode/sh'], ['JSON','ace/mode/json'],
-    ['XML','ace/mode/xml'], ['INI/conf','ace/mode/ini'], ['Properties','ace/mode/properties'],
-    ['YAML','ace/mode/yaml'], ['Python','ace/mode/python'], ['JavaScript','ace/mode/javascript'],
-    ['Rust','ace/mode/rust'], ['Markdown','ace/mode/markdown'],
+    ['自动', ''], ['Text', 'ace/mode/text'], ['Shell', 'ace/mode/sh'], ['JSON', 'ace/mode/json'],
+    ['XML', 'ace/mode/xml'], ['INI/conf', 'ace/mode/ini'], ['Properties', 'ace/mode/properties'],
+    ['YAML', 'ace/mode/yaml'], ['Python', 'ace/mode/python'], ['JavaScript', 'ace/mode/javascript'],
+    ['TypeScript', 'ace/mode/typescript'], ['Rust', 'ace/mode/rust'], ['Markdown', 'ace/mode/markdown'],
+    ['HTML', 'ace/mode/html'], ['CSS', 'ace/mode/css'],
   ];
-  const items = modes.map(([label,mode]) => ({ icon:'text', label, onclick:`fxSheetClose();fxEdSetMode('${mode}')` }));
-  fxSheet(sheetHTML({ title:'语法', items, side:'left' }));
+  const items = modes.map(([label, mode]) => ({ icon: 'text', label, onclick: `fxSheetClose();fxEdSetMode('${mode}')` }));
+  fxSheet(sheetHTML({ title: '语法', items, side: 'left' }));
 }
 function fxEdSetMode(mode) {
   if (!FX_ED) return;
   FX_ED.mode = mode || '';
-  if (FX_ACE) { try { FX_ACE.session.setMode(mode || fxAceModeFor(FX_ED.path)); } catch(e){} }
+  if (FX_ACE) { try { FX_ACE.session.setMode(mode || fxAceModeFor(FX_ED.path)); } catch (e) {} }
   fxToast('语法：' + (mode ? mode.split('/').pop() : '自动'));
 }
 function fxEdSettings() {
   const items = [
-    { icon:'rename', label:'字号 +', onclick:'fxSheetClose();fxEdFont(1)' },
-    { icon:'rename', label:'字号 −', onclick:'fxSheetClose();fxEdFont(-1)' },
-    { icon:'text', label:'制表符 2', onclick:'fxSheetClose();fxEdTab(2)' },
-    { icon:'text', label:'制表符 4', onclick:'fxSheetClose();fxEdTab(4)' },
+    { icon: 'rename', label: '字号 +', onclick: 'fxSheetClose();fxEdFont(1)' },
+    { icon: 'rename', label: '字号 −', onclick: 'fxSheetClose();fxEdFont(-1)' },
+    { icon: 'text', label: '制表符 2', onclick: 'fxSheetClose();fxEdTab(2)' },
+    { icon: 'text', label: '制表符 4', onclick: 'fxSheetClose();fxEdTab(4)' },
   ];
-  fxSheet(sheetHTML({ title:'设置', items, side:'left' }));
+  fxSheet(sheetHTML({ title: '设置', items, side: 'left' }));
 }
-function fxEdTab(n) { if (FX_ACE) { try { FX_ACE.session.setTabSize(n); FX_ACE.session.setUseSoftTabs(true); } catch(e){} } fxToast('制表符 ' + n); }
+function fxEdTab(n) { if (FX_ED) FX_ED.tab = n; if (FX_ACE) { try { FX_ACE.session.setTabSize(n); FX_ACE.session.setUseSoftTabs(true); } catch (e) {} } fxToast('制表符 ' + n); }
 function fxEdMenu() {
-  const t = (label, on) => on ? '开' : '关';
+  const st = v => (v ? '开' : '关');
   const items = [
-    { icon:'folder', label:'文件', hasSub:true, sub:'', onclick:'fxSheetClose();fxEdFileMenu()' },
-    { icon:'search', label:'搜索', onclick:'fxSheetClose();fxEdSearchOpen()' },
-    { icon:'text', label:'语法', hasSub:true, sub: FX_ED && FX_ED.mode ? FX_ED.mode.split('/').pop() : '自动', onclick:'fxSheetClose();fxEdSyntaxMenu()' },
-    { icon:'up', label:'上一个位置', onclick:'fxSheetClose();fxEdPosNav(-1)' },
-    { icon:'down', label:'下一个位置', onclick:'fxSheetClose();fxEdPosNav(1)' },
-    { icon:'text', label:'转到指定行', onclick:'fxSheetClose();fxAceGoto()' },
-    { icon:'text', label:'自动换行', sub: t('', FX_ACE ? FX_ACE.session.getUseWrapMode() : true), hasSub:true, onclick:'fxSheetClose();fxEdToggleWrap()' },
-    { icon:'eye', label:'只读模式', sub: t('', FX_ED && FX_ED.readonly), hasSub:true, onclick:'fxSheetClose();fxEdToggleReadonly()' },
-    { icon:'text', label:'流畅模式', sub: t('', FX_ED && FX_ED.smooth), hasSub:true, onclick:'fxSheetClose();fxEdToggleSmooth()' },
-    { icon:'text', label:'代码补全', sub: t('', FX_ED && FX_ED.completion), hasSub:true, onclick:'fxSheetClose();fxEdToggleCompletion()' },
-    { icon:'settings', label:'设置', onclick:'fxSheetClose();fxEdSettings()' },
-    { icon:'exit', label:'关闭文件', danger:true, onclick:'fxSheetClose();fxEdClose()' },
+    { icon: 'folder', label: '文件', hasSub: true, sub: '', onclick: 'fxSheetClose();fxEdFileMenu()' },
+    { icon: 'search', label: '搜索', onclick: 'fxSheetClose();fxEdSearchOpen()' },
+    { icon: 'text', label: '语法', hasSub: true, sub: (FX_ED && FX_ED.mode) ? FX_ED.mode.split('/').pop() : '自动', onclick: 'fxSheetClose();fxEdSyntaxMenu()' },
+    { icon: 'up', label: '上一个位置', onclick: 'fxSheetClose();fxEdPosNav(-1)' },
+    { icon: 'down', label: '下一个位置', onclick: 'fxSheetClose();fxEdPosNav(1)' },
+    { icon: 'text', label: '转到指定行', onclick: 'fxSheetClose();fxAceGoto()' },
+    { icon: 'text', label: '自动换行', hasSub: true, sub: st(FX_ED && FX_ED.wrap), onclick: 'fxSheetClose();fxEdToggleWrap()' },
+    { icon: 'eye', label: '只读模式', hasSub: true, sub: st(FX_ED && FX_ED.readonly), onclick: 'fxSheetClose();fxEdToggleReadonly()' },
+    { icon: 'text', label: '流畅模式', hasSub: true, sub: st(FX_ED && FX_ED.smooth), onclick: 'fxSheetClose();fxEdToggleSmooth()' },
+    { icon: 'text', label: '代码补全', hasSub: true, sub: st(FX_ED && FX_ED.completion), onclick: 'fxSheetClose();fxEdToggleCompletion()' },
+    { icon: 'settings', label: '设置', onclick: 'fxSheetClose();fxEdSettings()' },
+    { icon: 'exit', label: '关闭文件', danger: true, onclick: 'fxSheetClose();fxEdClose()' },
   ];
-  fxSheet(sheetHTML({ title: FX_ED ? (FX_ED.label || FX_ED.path.split('/').pop()) : '编辑器', items, side:'left' }));
+  fxSheet(sheetHTML({ title: FX_ED ? (FX_ED.label || String(FX_ED.path).split('/').pop()) : '编辑器', items, side: 'left' }));
 }
 function fxEdMore() {
   const items = [
-    { icon:'info', label:'统计', onclick:'fxSheetClose();fxEdStats()' },
-    { icon:'settings', label:'设置', onclick:'fxSheetClose();fxEdSettings()' },
-    { icon:'exit', label:'关闭文件', danger:true, onclick:'fxSheetClose();fxEdClose()' },
+    { icon: 'info', label: '统计', onclick: 'fxSheetClose();fxEdStats()' },
+    { icon: 'settings', label: '设置', onclick: 'fxSheetClose();fxEdSettings()' },
+    { icon: 'exit', label: '关闭文件', danger: true, onclick: 'fxSheetClose();fxEdClose()' },
   ];
-  fxSheet(sheetHTML({ title:'更多', items, side:'left' }));
+  fxSheet(sheetHTML({ title: '更多', items, side: 'left' }));
 }
 
-/* ---------- 搜索 / 替换（MT 风格底部面板） ---------- */
-function fxEdSearchOpen() {
-  const p = document.getElementById('fxEdSearch'); if (!p) return;
-  p.classList.add('show');
-  if (FX_ACE) setTimeout(() => { try { FX_ACE.resize(true); } catch (e) {} }, 0);
-  const q = document.getElementById('fxEdFind');
-  if (q) { q.focus(); if (q.value) fxEdSearchRun(); }
-}
-function fxEdSearchClose() {
-  const p = document.getElementById('fxEdSearch'); if (p) p.classList.remove('show');
-  if (FX_ACE) setTimeout(() => { try { FX_ACE.resize(true); } catch (e) {} }, 0);
-  fxEdClearMarkers();
-}
-function fxEdClearMarkers() {
-  if (FX_ACE) {
-    FX_SR.markers.forEach(m => { try { FX_ACE.session.removeMarker(m); } catch (e) {} });
-    if (FX_SR.active) { try { FX_ACE.session.removeMarker(FX_SR.active); } catch (e) {} }
-    try { FX_ACE.session.highlight(null); } catch (e) {}
-    if (FX_ACE.session.$searchHighlight) { try { FX_ACE.session.$searchHighlight.setRegexp(null); } catch (e) {} }
-    try { FX_ACE.renderer.updateBackMarkers(); } catch (e) {}
-  }
-  FX_SR.markers = []; FX_SR.active = null;
-}
-function fxEdSrToggle(key) {
-  FX_SR[key] = !FX_SR[key];
-  const map = { case: 'fxSrCase', word: 'fxSrWord', regex: 'fxSrRegex', wrap: 'fxSrWrap' };
-  const el = document.getElementById(map[key]);
-  if (el) el.classList.toggle('on', FX_SR[key]);
-  fxEdSearchRun();
-}
-function fxEdSearchPattern() {
+/* ---------- 搜索 / 替换（MT 风格底部面板，命中绿色） ---------- */
+function fxEdSearchSource() {
   const q = (document.getElementById('fxEdFind') || {}).value || '';
   if (!q) return null;
   let pat = FX_SR.regex ? q : q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (FX_SR.word) pat = '\\b(?:' + pat + ')\\b';
-  try { return new RegExp(pat, 'g' + (FX_SR.case ? '' : 'i')); } catch (e) { return null; }
+  return pat;
 }
-// 用 Ace 原生的动态高亮给所有命中着色：动态标记每次渲染都会重新计算坐标，
-// 不会像静态 addMarker 那样在编辑器尚未完成布局时错位到下一行。
-function fxEdHighlightAll(re) {
+function fxEdSearchRegex() {
+  const src = fxEdSearchSource(); if (!src) return null;
+  try { return new RegExp(src, 'g' + (FX_SR.case ? '' : 'i')); } catch (e) { return null; }
+}
+function fxEdHighlight(src) {
   if (!FX_ACE) return;
-  let hl = null;
-  if (re) { try { hl = new RegExp(re.source, re.flags.replace('g', '')); } catch (e) { hl = null; } }
+  let re = null;
+  if (src) { try { re = new RegExp(src, FX_SR.case ? '' : 'i'); } catch (e) { re = null; } }
   try {
-    FX_ACE.session.highlight(hl);
+    FX_ACE.session.highlight(re);
     if (FX_ACE.session.$searchHighlight) FX_ACE.session.$searchHighlight.clazz = 'fx-ed-hl';
     FX_ACE.renderer.updateBackMarkers();
   } catch (e) {}
 }
+function fxEdClearHighlight() {
+  if (!FX_ACE) return;
+  try { FX_ACE.session.highlight(null); } catch (e) {}
+  if (FX_ACE.session.$searchHighlight) { try { FX_ACE.session.$searchHighlight.setRegexp(null); } catch (e) {} }
+  try { FX_ACE.renderer.updateBackMarkers(); } catch (e) {}
+}
+// 兼容旧名
+function fxEdClearMarkers() { fxEdClearHighlight(); FX_SR.markers = []; FX_SR.active = null; }
 function fxEdSearchRun() {
   if (!FX_ACE) return;
-  fxEdClearMarkers();
+  const src = fxEdSearchSource();
+  const re = fxEdSearchRegex();
   FX_SR.matches = []; FX_SR.idx = -1;
-  const re = fxEdSearchPattern();
-  const lines = FX_ACE.session.getDocument().getAllLines();
   if (re) {
-    lines.forEach((line, row) => {
+    const lines = FX_ACE.session.getDocument().getAllLines();
+    outer: for (let row = 0; row < lines.length; row++) {
       re.lastIndex = 0; let m;
-      while ((m = re.exec(line)) !== null) {
+      while ((m = re.exec(lines[row])) !== null) {
         if (m[0] === '') { re.lastIndex++; continue; }
-        FX_SR.matches.push({ row, start: m.index, end: m.index + m[0].length });
-        if (FX_SR.matches.length > 5000) break;
+        FX_SR.matches.push({ row: row, start: m.index, end: m.index + m[0].length });
+        if (FX_SR.matches.length >= 5000) break outer;
       }
-    });
+    }
   }
-  fxEdHighlightAll(re);
-  if (FX_SR.matches.length) FX_SR.idx = 0;
+  fxEdHighlight(src);
+  if (FX_SR.matches.length) { FX_SR.idx = 0; fxEdSearchSelect(0); }
   fxEdSearchLabel();
-  if (FX_SR.matches.length) fxEdSearchSelect(0);
 }
 function fxEdSearchLabel() {
   const el = document.getElementById('fxEdSrCount');
@@ -8175,7 +8166,7 @@ function fxEdSearchLabel() {
 }
 function fxEdSearchSelect(i) {
   if (!FX_ACE || !FX_SR.matches.length) return;
-  FX_SR.idx = (i + FX_SR.matches.length) % FX_SR.matches.length;
+  FX_SR.idx = ((i % FX_SR.matches.length) + FX_SR.matches.length) % FX_SR.matches.length;
   const m = FX_SR.matches[FX_SR.idx];
   try {
     const Range = ace.require('ace/range').Range;
@@ -8193,25 +8184,41 @@ function fxEdSrGo(dir) {
   }
   fxEdSearchSelect(i);
 }
+function fxEdSrToggle(key) {
+  FX_SR[key] = !FX_SR[key];
+  fxEdSrSync();
+  fxEdSearchRun();
+}
 function fxEdReplaceOne() {
-  if (!FX_ACE || FX_SR.idx < 0) return;
+  if (!FX_ACE || FX_SR.idx < 0 || !FX_SR.matches.length) return;
   const m = FX_SR.matches[FX_SR.idx];
   const rep = (document.getElementById('fxEdReplace') || {}).value || '';
-  try {
-    const Range = ace.require('ace/range').Range;
-    FX_ACE.session.replace(new Range(m.row, m.start, m.row, m.end), rep);
-  } catch (e) {}
+  try { const Range = ace.require('ace/range').Range; FX_ACE.session.replace(new Range(m.row, m.start, m.row, m.end), rep); } catch (e) {}
+  const keep = FX_SR.idx;
   fxEdSearchRun();
+  if (FX_SR.matches.length) fxEdSearchSelect(Math.min(keep, FX_SR.matches.length - 1));
 }
 function fxEdReplaceAll() {
   if (!FX_ACE) return;
-  const re = fxEdSearchPattern();
-  if (!re) return;
+  const re = fxEdSearchRegex(); if (!re) return;
   const rep = (document.getElementById('fxEdReplace') || {}).value || '';
   const text = FX_ACE.getValue().replace(re, () => rep);
   FX_ACE.setValue(text, -1);
   fxEdSearchRun();
   fxToast('已全部替换');
+}
+function fxEdSearchOpen() {
+  const p = document.getElementById('fxEdSearch'); if (!p) return;
+  p.classList.add('show');
+  if (FX_ACE) setTimeout(() => { try { FX_ACE.resize(true); } catch (e) {} }, 0);
+  const q = document.getElementById('fxEdFind');
+  if (q) { q.focus(); if (q.value) fxEdSearchRun(); }
+}
+function fxEdSearchClose() {
+  const p = document.getElementById('fxEdSearch'); if (p) p.classList.remove('show');
+  fxEdClearHighlight();
+  FX_SR.matches = []; FX_SR.idx = -1; fxEdSearchLabel();
+  if (FX_ACE) setTimeout(() => { try { FX_ACE.resize(true); } catch (e) {} }, 0);
 }
 
 async function fxEditFile(path) { return fxEditorOpen(path, false); }
