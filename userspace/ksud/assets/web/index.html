@@ -1584,6 +1584,9 @@ body.fx-editing { overflow: hidden; }
 .fx-ed-pos { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
 .fx-ed-body { flex: 1 1 auto; min-height: 0; position: relative; }
 .fx-ed-body .ace_editor { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+/* 行号栏：宽度按最大行号位数自适应，收紧留白（覆盖主题的 19px 左内边距） */
+.fx-ed-body .ace_gutter, #fxEditor .ace_gutter { min-width: 0 !important; }
+.fx-ed-body .ace_gutter-cell, .fx-ed-body .ace_gutter-cell_svg-icons, #fxEditor .ace_gutter-cell { padding-left: 6px !important; padding-right: 8px !important; }
 /* 当前命中：选区染成绿色，和其余绿色高亮一起，整体都是“目标绿” */
 #fxEditor .ace_selection { background: rgba(0, 230, 118, 0.55) !important; }
 .fx-ed-body .fx-ace-fallback { width: 100%; height: 100%; box-sizing: border-box; }
@@ -7770,7 +7773,7 @@ function fxMakeAce(host, path, text, readonly, opts) {
   try { ed.session.setMode(opts.mode || fxAceModeFor(path)); } catch (e) {}
   ed.setOptions({
     fontSize: font + 'px', showPrintMargin: false, useWorker: false, tabSize: tab,
-    wrap: wrap, showFoldWidgets: true, displayIndentGuides: true,
+    wrap: wrap, showFoldWidgets: false, fadeFoldWidgets: false, fixedWidthGutter: true, displayIndentGuides: true,
     highlightActiveLine: !readonly, showGutter: true,
     enableTouchScroll: true, scrollPastEnd: 0.4, tooltipFollowsMouse: false,
     autoScrollEditorIntoView: true, behavioursEnabled: true,
