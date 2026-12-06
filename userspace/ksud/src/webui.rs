@@ -1570,6 +1570,30 @@ fn get_system_info() -> Result<HashMap<String, serde_json::Value>> {
             );
         }
 
+        // 终端标题用的主机名：net.hostname → ro.product.device → /proc/sys/kernel/hostname
+        let mut host = String::new();
+        for prop in ["net.hostname", "ro.product.device"] {
+            if let Ok(output) = std::process::Command::new("getprop").arg(prop).output() {
+                let val = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                if !val.is_empty() && val != "unknown" {
+                    host = val;
+                    break;
+                }
+            }
+        }
+        if host.is_empty() {
+            if let Ok(text) = std::fs::read_to_string("/proc/sys/kernel/hostname") {
+                let val = text.trim().to_string();
+                if !val.is_empty() {
+                    host = val;
+                }
+            }
+        }
+        if host.is_empty() {
+            host = "android".to_string();
+        }
+        info.insert("hostname".to_string(), serde_json::Value::String(host));
+
         let manufacturer = if let Ok(output) = std::process::Command::new("getprop")
             .arg("ro.product.manufacturer")
             .output()

@@ -697,7 +697,10 @@ body.modal-open { overflow: hidden; }
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+  /* 手机上滚动条会像一条随滑动移动的分隔线（中间栏右缘/右栏右缘），按需求隐藏 */
+  scrollbar-width: none;
 }
+.fx-pane-list::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 /* ---------- 列表行 ---------- */
 .fx-row {
@@ -737,11 +740,9 @@ body.modal-open { overflow: hidden; }
 .fx-tb-main:active { background: rgba(255, 255, 255, 0.06); }
 /* 细滚动条，深灰底上用半透明白，别用跟随主题的颜色 */
 .fx-pane-list, .fx-apps-list { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.2) transparent; }
-.fx-pane-list::-webkit-scrollbar, .fx-apps-list::-webkit-scrollbar { width: 6px; }
-.fx-pane-list::-webkit-scrollbar-thumb, .fx-apps-list::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18); border-radius: 999px;
-}
-.fx-pane-list::-webkit-scrollbar-track, .fx-apps-list::-webkit-scrollbar-track { background: transparent; }
+.fx-apps-list::-webkit-scrollbar { width: 6px; }
+.fx-apps-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 999px; }
+.fx-apps-list::-webkit-scrollbar-track { background: transparent; }
 .fx-row.pickable .fx-row-name { color: var(--fx-accent); }
 .fx-row.fx-up { min-height: 52px; }
 .fx-row.fx-up .fx-row-icon { background: transparent; color: var(--fx-fm-dim); }
@@ -7445,7 +7446,7 @@ const FX_HTML = `
         <button class="fx-term-dot yellow" type="button" onclick="fxTermClear()" title="清屏"></button>
         <button class="fx-term-dot green" type="button" onclick="fxTermInterrupt()" title="中断"></button>
       </div>
-      <div class="fx-term-title" id="fxTermTitle">root@dafeiyu: ~</div>
+      <div class="fx-term-title" id="fxTermTitle">root@android: ~</div>
       <button class="fx-term-copy" type="button" onclick="fxTermCopyAll()">COPY</button>
       <button class="fx-term-exit" type="button" onclick="fxTermClose()" aria-label="退出终端">✕ 退出</button>
       <div class="fx-term-live"><span class="fx-term-live-dot"></span>LIVE</div>
@@ -7955,7 +7956,12 @@ async function fxTermOpen(cwd) {
   if (!el) return;
   el.classList.add('show');
   const shortDir = (dir === '/sdcard' || dir === '/') ? '~' : dir;
-  document.getElementById('fxTermTitle').textContent = 'root@dafeiyu: ' + shortDir;
+  let host = 'android';
+  try {
+    if (systemInfoCache === null) systemInfoCache = await api('/api/systeminfo');
+    if (systemInfoCache && systemInfoCache.hostname) host = systemInfoCache.hostname;
+  } catch (e) { /* 读不到就用 android */ }
+  document.getElementById('fxTermTitle').textContent = 'root@' + host + ': ' + shortDir;
   if (out) out.textContent = '';
   fxTermPrint('\x1b[2m# 命令以 root 运行，试试 id / ls / pm list packages\x1b[22m\n\n');
   document.getElementById('fxTermInput').value = '';
