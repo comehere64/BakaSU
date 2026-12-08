@@ -1043,20 +1043,30 @@ pub struct Checksums {
 /// 单趟读盘，同时算出 MD5 / SHA1 / SHA256 / CRC32。
 /// 不按平台裁剪：这里只用 std 文件 IO，结构上跟着 `hash_file` 走同一条读盘路径。
 fn collect_files_sorted(root: &std::path::Path, out: &mut Vec<std::path::PathBuf>) -> Result<()> {
-    std::fs::read_dir(root)
-        .with_context(|| format!("读取目录 {} 失败", root.display()))?
-        .for_each(|ent| {
-            if let Ok(ent) = ent {
-                let p = ent.path();
-                match ent.file_type() {
-                    Ok(ft) if ft.is_dir() => {
-                        let _ = collect_files_sorted(&p, out);
-                    }
-                    Ok(ft) if ft.is_file() => out.push(p),
-                    _ => {}
-                }
+    let read = match std::fs::read_dir(root) {
+        Ok(r) => r,
+        Err(e) => {
+            // 子目录读不了（权限/SELinux）不该让整次校验失败，
+            // 但也不能静默当它不存在 —— 记一条，继续其它分支。
+            log::warn!("checksums: skip {}: {e}", root.display());
+            return Ok(());
+        }
+    };
+    for ent in read.flatten() {
+        let p = ent.path();
+        // 目录软链不跟（避免环、避免越界）
+        let Ok(ft) = ent.file_type() else { continue };
+        if ft.is_dir() {
+            let _ = collect_files_sorted(&p, out);
+        } else if ft.is_file() {
+            out.push(p);
+        } else if ft.is_symlink() {
+            // 指向普通文件的软链也算内容
+            if std::fs::metadata(&p).map(|m| m.is_file()).unwrap_or(false) {
+                out.push(p);
             }
-        });
+        }
+    }
     Ok(())
 }
 

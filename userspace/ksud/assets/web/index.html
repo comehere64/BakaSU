@@ -8278,6 +8278,9 @@ function fxMoreSheet() {
     items.push({ icon: 'perm', label: '权限', onclick: 'fxSheetClose();fxPermSelected()' });
   }
   items.push({ icon: 'apps', label: '已安装应用', onclick: 'fxSheetClose();fxAppsOpen()' });
+  // 「刷新」「快速跳转」属于右上角「更多」面板，保留
+  items.push({ icon: 'bookmark', label: '快速跳转', onclick: 'fxSheetClose();fxRootsSheet()' });
+  items.push({ icon: 'refresh', label: '刷新', onclick: 'fxSheetClose();fxLoad(FX.active)' });
   fxSheet(sheetHTML({ title: '更多', items }));
 }
 
