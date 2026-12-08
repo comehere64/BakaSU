@@ -2244,18 +2244,6 @@ fn handle_request(stream: &mut TcpStream, req: &HttpRequest, peer: Option<u32>) 
     // favicon 是浏览器自己发的、不带任何 token 的请求，让它走 token 门卫就永远是 403，
     // 表现就是"页面进来了但图标加载不出来"。
     let public_icon = req.method == "GET" && path == "/favicon.ico";
-    // 第一层：谁在连。只认 root / shell / 管理器自己的 uid。
-    // 未启用（拿不到 peer uid）时不拦，避免把正常管理器也挡在外面。
-    if let Some(uid) = peer
-        && !allowed_peer_uid(uid)
-    {
-        log::warn!(
-            "Rejected {} {path}: peer uid {uid} not in allowlist",
-            req.method
-        );
-        return forbidden_response(stream, path == "/" || path == "/index.html");
-    }
-
     if req.method != "OPTIONS" && !public_icon && !redeemed && !token_matches(&request_token(req)) {
         let token = request_token(req);
         let source = if token.is_empty() {
@@ -2275,15 +2263,6 @@ fn handle_request(stream: &mut TcpStream, req: &HttpRequest, peer: Option<u32>) 
 
     if req.method == "OPTIONS" {
         return send_response(stream, 204, "text/plain", &[]);
-    }
-
-    // 第二层：能直接拿到 root 的接口，只允许 root/shell/管理器调用。
-    if is_privileged_api(path)
-        && let Some(uid) = peer
-        && !allowed_peer_uid(uid)
-    {
-        log::warn!("Rejected privileged {path}: peer uid {uid}");
-        return error_response(stream, 403, "forbidden");
     }
 
     match (req.method.as_str(), path) {
@@ -3807,42 +3786,6 @@ fn peer_uid(_stream: &TcpStream) -> Option<u32> {
     None
 }
 
-/// 网页端允许访问的调用方 uid 白名单。
-///
-/// 之前只校验 token：本地任意 App 只要拿到令牌，就能调用 `/api/shell`、
-/// `/api/fs/write`、`/api/apps/grant` 这些接口直接拿到 root。这里补上
-/// 「谁在连」这一层——只认 root(0)、shell(2000) 以及管理器自己的 uid。
-fn allowed_peer_uid(uid: u32) -> bool {
-    const ROOT_UID: u32 = 0;
-    const SHELL_UID: u32 = 2000;
-    if uid == ROOT_UID || uid == SHELL_UID {
-        return true;
-    }
-    // 管理器自身的 uid：安装器/管理器进程读取网页端时用它。
-    // 取不到（还没装管理器）时只放行 root/shell，宁可严一点。
-    if let Some(uid_manager) = manager_app_uid()
-        && uid == uid_manager
-    {
-        return true;
-    }
-    false
-}
-
-/// 从 packages.list 里查管理器包名的 uid。
-fn manager_app_uid() -> Option<u32> {
-    let want = defs::DEFAULT_PACKAGE_NAME;
-    let text = std::fs::read_to_string("/data/system/packages.list").ok()?;
-    for line in text.lines() {
-        let mut parts = line.split_whitespace();
-        let package = parts.next()?;
-        let uid = parts.next()?;
-        if package == want {
-            return uid.parse::<u32>().ok();
-        }
-    }
-    None
-}
-
 /// 常量时间比较，避免按字节提前返回泄漏 token 前缀。
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
@@ -3855,27 +3798,6 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
-/// 这几个接口能直接拿到 root 或读写系统数据，单独提高门槛。
-fn is_privileged_api(path: &str) -> bool {
-    matches!(
-        path,
-        "/api/shell"
-            | "/api/shell/input"
-            | "/api/shell/output"
-            | "/api/shell/close"
-            | "/api/fs/install"
-            | "/api/fs/write"
-            | "/api/fs/chmod"
-            | "/api/fs/chown"
-            | "/api/fs/delete"
-            | "/api/apps/grant"
-            | "/api/apps/revoke"
-            | "/api/keymint/keybox"
-            | "/api/keymint/keybox-content"
-            | "/api/keymint/fix-props"
-            | "/api/module/spawn"
-    )
-}
 
 fn request_token(req: &HttpRequest) -> String {
     if let Some((_, query)) = req.path.split_once('?') {
