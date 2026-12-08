@@ -307,11 +307,130 @@ pub fn stat(path: &str) -> Result<Entry> {
     entry_for(Path::new(path))
 }
 
-pub fn search(root: &str, query: &str, max_depth: usize, max_results: usize) -> Result<Vec<Entry>> {
-    let needle = query.trim().to_lowercase();
-    if needle.is_empty() {
-        bail!("请输入要搜索的名字");
+#[derive(Default, Clone)]
+pub struct SearchParams {
+    pub query: String,
+    pub mode: String,
+    pub case_sensitive: bool,
+    pub regex: bool,
+    pub recursive: bool,
+    pub size_min: Option<u64>,
+    pub size_max: Option<u64>,
+    pub mtime_after: Option<i64>,
+    pub content: Option<String>,
+    pub content_case_sensitive: bool,
+    pub content_regex: bool,
+}
+
+fn search_name_rule(params: &SearchParams) -> Result<Option<Box<dyn Fn(&str) -> bool + Send + Sync>>> {
+    let q = params.query.trim();
+    if q.is_empty() {
+        return Ok(None);
     }
+    let case = params.case_sensitive;
+    if params.regex {
+        let re = regex_lite::Regex::new(q).with_context(|| format!("正则无效：{q}"))?;
+        return Ok(Some(Box::new(move |name: &str| re.is_match(name))));
+    }
+    let needle = if case { q.to_string() } else { q.to_lowercase() };
+    let rule: Box<dyn Fn(&str) -> bool + Send + Sync> = match params.mode.as_str() {
+        "starts" => {
+            let n = needle.clone();
+            Box::new(move |name: &str| {
+                let s = if case { name.to_string() } else { name.to_lowercase() };
+                s.starts_with(&n)
+            })
+        }
+        "ends" => {
+            let n = needle.clone();
+            Box::new(move |name: &str| {
+                let s = if case { name.to_string() } else { name.to_lowercase() };
+                s.ends_with(&n)
+            })
+        }
+        "exact" => {
+            let n = needle.clone();
+            Box::new(move |name: &str| {
+                let s = if case { name.to_string() } else { name.to_lowercase() };
+                s == n
+            })
+        }
+        "wildcard" => {
+            let mut pat = String::from("^");
+            for ch in q.chars() {
+                match ch {
+                    '*' => pat.push_str(".*"),
+                    '?' => pat.push('.'),
+                    c if "\\^$.|+()[]{}".contains(c) => {
+                        pat.push('\\');
+                        pat.push(c);
+                    }
+                    c => pat.push(c),
+                }
+            }
+            pat.push('$');
+            let re = regex_lite::Regex::new(&pat).with_context(|| format!("通配符无效：{q}"))?;
+            Box::new(move |name: &str| re.is_match(name))
+        }
+        _ => {
+            let n = needle.clone();
+            Box::new(move |name: &str| {
+                let s = if case { name.to_string() } else { name.to_lowercase() };
+                s.contains(&n)
+            })
+        }
+    };
+    Ok(Some(rule))
+}
+
+fn search_content_rule(params: &SearchParams) -> Result<Option<Box<dyn Fn(&str) -> bool + Send + Sync>>> {
+    let Some(q) = params.content.as_deref() else {
+        return Ok(None);
+    };
+    let q = q.trim();
+    if q.is_empty() {
+        return Ok(None);
+    }
+    if params.content_regex {
+        let re = regex_lite::Regex::new(q).with_context(|| format!("内容正则无效：{q}"))?;
+        return Ok(Some(Box::new(move |text: &str| re.is_match(text))));
+    }
+    let needle = if params.content_case_sensitive {
+        q.to_string()
+    } else {
+        q.to_lowercase()
+    };
+    let case = params.content_case_sensitive;
+    Ok(Some(Box::new(move |text: &str| {
+        let s = if case { text.to_string() } else { text.to_lowercase() };
+        s.contains(&needle)
+    })))
+}
+
+fn read_text_matches(path: &Path, rule: &dyn Fn(&str) -> bool) -> bool {
+    let Ok(md) = fs::metadata(path) else {
+        return false;
+    };
+    if md.len() > MAX_TEXT_BYTES {
+        return false;
+    }
+    match fs::read(path) {
+        Ok(bytes) => rule(&String::from_utf8_lossy(&bytes)),
+        Err(_) => false,
+    }
+}
+
+pub fn search_params(
+    root: &str,
+    params: &SearchParams,
+    max_depth: usize,
+    max_results: usize,
+) -> Result<Vec<Entry>> {
+    let name_rule = search_name_rule(params)?;
+    let content_rule = search_content_rule(params)?;
+    let Some(name_rule) = name_rule else {
+        bail!("请输入要搜索的名字");
+    };
     let start = Path::new(root);
     if !start.is_dir() {
         bail!("只会在目录里搜索：{}", start.display());
@@ -329,21 +448,46 @@ pub fn search(root: &str, query: &str, max_depth: usize, max_results: usize) -> 
         };
         for item in read.flatten() {
             let path = item.path();
-            if item
-                .file_name()
-                .to_string_lossy()
-                .to_lowercase()
-                .contains(&needle)
-            {
+            let fname = item.file_name().to_string_lossy().into_owned();
+            if name_rule(&fname) {
                 match entry_for(&path) {
-                    Ok(entry) => found.push(entry),
+                    Ok(entry) => {
+                        let mut ok = true;
+                        if let Some(min) = params.size_min {
+                            if entry.size < min {
+                                ok = false;
+                            }
+                        }
+                        if ok {
+                            if let Some(max) = params.size_max {
+                                if entry.size > max {
+                                    ok = false;
+                                }
+                            }
+                        }
+                        if ok {
+                            if let Some(after) = params.mtime_after {
+                                if entry.mtime < after {
+                                    ok = false;
+                                }
+                            }
+                        }
+                        if ok && !entry.is_dir {
+                            if let Some(cr) = content_rule.as_ref() {
+                                ok = read_text_matches(&path, cr);
+                            }
+                        }
+                        if ok {
+                            found.push(entry);
+                        }
+                    }
                     Err(e) => log::warn!("search: skipping {}: {e}", path.display()),
                 }
             }
             if found.len() >= max_results {
                 break;
             }
-            if depth < max_depth {
+            if params.recursive && depth < max_depth {
                 let is_dir = fs::symlink_metadata(&path)
                     .map(|md| md.is_dir() && !md.file_type().is_symlink())
                     .unwrap_or(false);
@@ -365,6 +509,7 @@ pub fn search(root: &str, query: &str, max_depth: usize, max_results: usize) -> 
     });
     Ok(found)
 }
+
 
 pub fn create_dir(path: &str) -> Result<()> {
     let dir = Path::new(path);

@@ -1629,6 +1629,22 @@ body.fx-editing { overflow: hidden; }
 .fx-cmp-k { flex: 0 0 auto; width: 64px; color: #9a9a9e; }
 .fx-cmp-v { flex: 1 1 auto; min-width: 0; word-break: break-all; color: #e8e8ea; }
 .fx-cmp-mono { margin-top: 6px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: #9a9a9e; word-break: break-all; }
+
+/* ---------- MT 风格搜索对话框 ---------- */
+.fx-st { display: flex; flex-direction: column; gap: 12px; }
+.fx-st-head { display: flex; align-items: center; gap: 8px; }
+.fx-st-type { flex: 1; min-height: 34px; border: 0; border-radius: 8px; background: rgba(0,0,0,0.05); color: #1a1a1a; font-size: 14px; font-family: inherit; text-align: left; padding: 0 10px; cursor: pointer; }
+.fx-st-type:active { background: rgba(0,0,0,0.10); }
+.fx-st-hist { width: 34px; height: 34px; border: 0; border-radius: 8px; background: rgba(0,0,0,0.05); color: #1a1a1a; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.fx-st-hist:active { background: rgba(0,0,0,0.10); }
+.fx-st-hist svg { width: 18px; height: 18px; }
+.fx-st-input { width: 100%; box-sizing: border-box; height: 36px; border: 0; border-bottom: 1px solid rgba(0,0,0,0.18); background: transparent; color: #1a1a1a; font-size: 14px; font-family: inherit; outline: none; }
+.fx-st-input:focus { border-bottom-color: #4d9cf5; }
+.fx-st-check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #1a1a1a; cursor: pointer; user-select: none; }
+.fx-st-adv { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid rgba(0,0,0,0.08); padding-top: 10px; }
+.fx-st-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: #3a3a3e; }
+.fx-st-row select { max-width: 150px; height: 32px; border: 1px solid rgba(0,0,0,0.15); border-radius: 8px; background: #fff; color: #1a1a1a; font-size: 13px; font-family: inherit; }
+.fx-st-checks { display: flex; gap: 18px; }
 </style>
 </head>
 <body>
@@ -5714,46 +5730,126 @@ function fxSelSheet() {
 }
 
 /** 搜索：MT 是输入关键字后在当前目录递归找。 */
+const FX_ST = { mode: 'contains' };
+function fxStTypeLabel() {
+  return ({ contains: '文件名包含的文本', starts: '文件名开头的文本', ends: '文件名结尾的文本', exact: '文件名完全匹配', wildcard: '文件名通配符' }[FX_ST.mode] || '文件名包含的文本') + ' ▾';
+}
+function fxStSetType(v) {
+  FX_ST.mode = v;
+  const b = document.getElementById('fxStType');
+  if (b) b.textContent = fxStTypeLabel();
+}
+function fxStPickType() {
+  const items = [
+    ['contains', '文件名包含的文本'], ['starts', '文件名开头的文本'], ['ends', '文件名结尾的文本'],
+    ['exact', '文件名完全匹配'], ['wildcard', '文件名通配符'],
+  ].map(([v, l]) => ({ icon: 'text', label: l + (FX_ST.mode === v ? '（当前）' : ''), onclick: `fxSheetClose();fxStSetType('${v}')` }));
+  fxSheet(sheetHTML({ title: '搜索类型', items, side: 'left' }));
+}
+function fxStHistory() {
+  let h = [];
+  try { h = JSON.parse(localStorage.getItem('fx_search_hist') || '[]'); } catch (e) {}
+  if (!h.length) { fxToast('暂无搜索历史'); return; }
+  const items = h.map(s => ({ icon: 'text', label: s, onclick: 'fxSheetClose();var _i=document.getElementById(\'fxSearchInput\');if(_i){_i.value=' + JSON.stringify(s) + ';}' }));
+  fxSheet(sheetHTML({ title: '搜索历史', items, side: 'left' }));
+}
 function fxSearchOpen() {
+  const p = FX.panes[FX.active];
+  if (p && p.arc) { fxToast('压缩包里不支持搜索'); return; }
   fxModal({
     title: '搜索',
-    body: `<input class="fx-dlg-input" type="text" id="fxSearchInput" placeholder="在当前目录递归查找文件名" `
-      + `autocomplete="off" autocapitalize="off" spellcheck="false">`,
+    body: `<div class="fx-st">
+      <div class="fx-st-head">
+        <button class="fx-st-type" id="fxStType" type="button" onclick="fxStPickType()">${fxStTypeLabel()}</button>
+        <button class="fx-st-hist" type="button" title="搜索历史" onclick="fxStHistory()">${icon('refresh', 20)}</button>
+      </div>
+      <input class="fx-st-input" id="fxSearchInput" placeholder="输入要搜索的文件名" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label class="fx-st-check" id="fxStRec"><span class="module-checkbox checked" data-check="1"></span><span>搜索子目录</span></label>
+      <label class="fx-st-check" id="fxStAdv"><span class="module-checkbox" data-check="0"></span><span>高级搜索</span></label>
+      <div class="fx-st-adv" id="fxStAdvBox" style="display:none">
+        <div class="fx-st-row"><span>按文件大小过滤</span><select id="fxStSize">
+          <option value="">任意大小</option><option value="lt1k">小于 1 KB</option><option value="1k1m">1 KB - 1 MB</option>
+          <option value="1m10m">1 MB - 10 MB</option><option value="10m100m">10 MB - 100 MB</option><option value="gt100m">大于 100 MB</option>
+        </select></div>
+        <div class="fx-st-row"><span>按修改时间过滤</span><select id="fxStTime">
+          <option value="">任意时间</option><option value="today">今天</option><option value="7d">最近 7 天</option>
+          <option value="30d">最近 30 天</option><option value="1y">最近 1 年</option>
+        </select></div>
+        <div class="fx-st-row"><span>文件中包含内容</span><input class="fx-st-input" id="fxStContent" placeholder="搜索文件内容" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1"></div>
+        <div class="fx-st-checks">
+          <label class="fx-st-check" id="fxStCc"><span class="module-checkbox" data-check="0"></span><span>区分大小写</span></label>
+          <label class="fx-st-check" id="fxStRe"><span class="module-checkbox" data-check="0"></span><span>正则表达式</span></label>
+        </div>
+      </div>
+    </div>`,
     buttons: [
       { label: '取消', value: null },
-      { label: '搜索', value: 'go', primary: true, onClick: () => doSearch() },
+      { label: '确定', value: 'go', primary: true, onClick: () => fxSearchGo() },
     ],
     onOpen: root => {
+      const wire = (id, onToggle) => {
+        const label = root.querySelector('#' + id);
+        if (!label) return;
+        label.addEventListener('click', () => {
+          const box = label.querySelector('.module-checkbox');
+          const on = !(box.dataset.check === '1');
+          box.dataset.check = on ? '1' : '0';
+          box.classList.toggle('checked', on);
+          if (onToggle) onToggle(on);
+        });
+      };
+      wire('fxStRec', null);
+      wire('fxStAdv', on => { const box = root.querySelector('#fxStAdvBox'); if (box) box.style.display = on ? 'flex' : 'none'; });
+      wire('fxStCc', null);
+      wire('fxStRe', null);
       const inp = root.querySelector('#fxSearchInput');
-      if (inp) inp.addEventListener('keydown', ev => {
-        if (ev.key === 'Enter') { ev.preventDefault(); doSearch(); }
-      });
+      if (inp) inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); fxSearchGo(); } });
     },
   });
-
-  async function doSearch() {
-    const el = document.getElementById('fxSearchInput');
-    const q = el ? el.value.trim() : '';
-    if (!q) return;
-    fxModalClose(null);
-    const p = FX.panes[FX.active];
-    if (p.arc) { fxToast('压缩包里不支持搜索'); return; }
-    fxToast('搜索中…');
-    try {
-      const found = await fxApi('/api/fs/search?root=' + encodeURIComponent(p.path)
-        + '&query=' + encodeURIComponent(q));
-      if (!found || !found.length) { fxToast('没有找到匹配项'); return; }
-      // 结果直接铺到面板里，点一下跳到它所在目录
-      FX.seq[FX.active]++;
-      p.entries = sortEntries(found, FX.sort);
-      p.loading = false;
-      p.error = '';
-      fxClearSel();
-      fxRenderPane(FX.active);
-      fxRenderChrome();
-      fxToast('找到 ' + found.length + ' 项');
-    } catch (e) { fxToast('搜索失败：' + e.message); }
-  }
+}
+async function fxSearchGo() {
+  const q = (document.getElementById('fxSearchInput') || {}).value || '';
+  if (!q.trim()) { fxToast('请输入搜索内容'); return; }
+  const checked = id => { const el = document.getElementById(id); if (!el) return false; const box = el.querySelector('.module-checkbox'); return !!(box && box.dataset.check === '1'); };
+  const rec = checked('fxStRec');
+  const adv = checked('fxStAdv');
+  const cc = checked('fxStCc');
+  const re = checked('fxStRe');
+  const size = (document.getElementById('fxStSize') || {}).value || '';
+  const time = (document.getElementById('fxStTime') || {}).value || '';
+  const content = ((document.getElementById('fxStContent') || {}).value || '').trim();
+  fxModalClose(null);
+  const p = FX.panes[FX.active];
+  if (!p || p.arc) { fxToast('压缩包里不支持搜索'); return; }
+  try {
+    const hist = JSON.parse(localStorage.getItem('fx_search_hist') || '[]');
+    localStorage.setItem('fx_search_hist', JSON.stringify([q.trim()].concat(hist.filter(x => x !== q.trim())).slice(0, 10)));
+  } catch (e) {}
+  const body = {
+    path: p.path, query: q.trim(), mode: FX_ST.mode,
+    case_sensitive: cc, regex: false, recursive: rec,
+    size_min: null, size_max: null, mtime_after: null,
+    content: adv ? (content || null) : null,
+    content_case_sensitive: cc, content_regex: adv ? re : false,
+    depth: 0, limit: 0,
+  };
+  const S = { 'lt1k': [null, 1024], '1k1m': [1024, 1048576], '1m10m': [1048576, 10485760], '10m100m': [10485760, 104857600], 'gt100m': [104857600, null] }[size];
+  if (adv && S) { body.size_min = S[0]; body.size_max = S[1]; }
+  const now = Date.now() / 1000, D = 86400;
+  const T = { 'today': new Date(new Date().setHours(0, 0, 0, 0)).getTime() / 1000, '7d': now - 7 * D, '30d': now - 30 * D, '1y': now - 365 * D }[time];
+  if (adv && T) body.mtime_after = Math.floor(T);
+  fxToast('搜索中…');
+  try {
+    const found = await fxPostJSON('/api/fs/search', body);
+    if (!found || !found.length) { fxToast('没有找到匹配项'); return; }
+    FX.seq[FX.active]++;
+    p.entries = sortEntries(found, FX.sort);
+    p.loading = false; p.error = '';
+    fxClearSel();
+    fxRenderPane(FX.active);
+    fxRenderChrome();
+    fxToast('找到 ' + found.length + ' 项');
+  } catch (e) { fxToast('搜索失败：' + e.message); }
 }
 
 // ---------- 轻提示 ----------

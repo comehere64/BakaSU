@@ -2433,7 +2433,24 @@ fn handle_request(stream: &mut TcpStream, req: &HttpRequest, peer: Option<u32>) 
                 } else {
                     body.limit.min(1000)
                 };
-                crate::webui_files::search(&body.path, &body.query, depth, limit)
+                crate::webui_files::search_params(
+                    &body.path,
+                    &crate::webui_files::SearchParams {
+                        query: body.query,
+                        mode: body.mode,
+                        case_sensitive: body.case_sensitive,
+                        regex: body.regex,
+                        recursive: body.recursive,
+                        size_min: body.size_min,
+                        size_max: body.size_max,
+                        mtime_after: body.mtime_after,
+                        content: body.content,
+                        content_case_sensitive: body.content_case_sensitive,
+                        content_regex: body.content_regex,
+                    },
+                    depth,
+                    limit,
+                )
             }),
         ),
 
@@ -4050,9 +4067,29 @@ struct FsSearch {
     path: String,
     query: String,
     #[serde(default)]
+    mode: String,
+    #[serde(default)]
+    case_sensitive: bool,
+    #[serde(default)]
+    regex: bool,
+    #[serde(default)]
+    recursive: bool,
+    #[serde(default)]
     depth: usize,
     #[serde(default)]
     limit: usize,
+    #[serde(default)]
+    size_min: Option<u64>,
+    #[serde(default)]
+    size_max: Option<u64>,
+    #[serde(default)]
+    mtime_after: Option<i64>,
+    #[serde(default)]
+    content: Option<String>,
+    #[serde(default)]
+    content_case_sensitive: bool,
+    #[serde(default)]
+    content_regex: bool,
 }
 
 #[derive(serde::Deserialize)]
