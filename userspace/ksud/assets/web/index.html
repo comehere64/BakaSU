@@ -1645,6 +1645,132 @@ body.fx-editing { overflow: hidden; }
 .fx-st-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: #3a3a3e; }
 .fx-st-row select { max-width: 150px; height: 32px; border: 1px solid rgba(0,0,0,0.15); border-radius: 8px; background: #fff; color: #1a1a1a; font-size: 13px; font-family: inherit; }
 .fx-st-checks { display: flex; gap: 18px; }
+
+/* ===== 搜索结果：独立结果页（MT 样式）====== */
+.fx-search-results {
+  position: absolute; inset: 0; z-index: 70;
+  display: none; flex-direction: column;
+  background: var(--fx-fm-bg);
+  padding-top: var(--safe-top);
+}
+.fx-search-results.show { display: flex; }
+.fx-search-header {
+  flex: 0 0 auto; height: 52px;
+  display: flex; align-items: center; gap: 2px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--fx-fm-line);
+}
+.fx-search-back, .fx-search-clear {
+  flex: 0 0 auto; width: 44px; height: 44px;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: var(--fx-fm-text);
+  border-radius: 12px; cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.14s ease, transform 0.1s ease;
+}
+.fx-search-back:active, .fx-search-clear:active {
+  background: rgba(255,255,255,0.1);
+  transform: scale(0.94);
+}
+.fx-search-title {
+  flex: 1 1 auto; min-width: 0;
+  font-size: 18px; font-weight: 500; color: var(--fx-fm-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fx-search-count {
+  flex: 0 0 auto; min-width: 0;
+  font-size: 14px; color: var(--fx-fm-dim);
+  margin-left: 8px;
+}
+.fx-search-results-list {
+  flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.fx-search-result-item {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 64px; padding: 9px 12px; cursor: pointer;
+  transition: background 0.14s ease;
+}
+.fx-search-result-item:active { background: rgba(255,255,255,0.07); }
+.fx-search-result-ico {
+  flex: 0 0 auto; width: 46px; height: 46px; border-radius: 11px;
+  overflow: hidden; background: rgba(255,255,255,0.08);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--fx-fm-dim);
+}
+.fx-search-result-ico img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.fx-search-result-main { flex: 1 1 auto; min-width: 0; }
+.fx-search-result-name {
+  font-size: 15.5px; color: var(--fx-fm-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fx-search-result-meta {
+  margin-top: 2px; font-size: 12px; color: var(--fx-fm-dim);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fx-search-result-path {
+  margin-top: 1px; font-size: 11.5px; color: var(--fx-fm-dim);
+  opacity: 0.82; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fx-search-results-empty {
+  padding: 48px 24px; text-align: center;
+  color: var(--fx-fm-dim); font-size: 14px;
+}
+.fx-search-results-empty button {
+  margin-top: 14px; padding: 8px 18px; border: 0; border-radius: 18px;
+  background: rgba(255,255,255,0.12); color: var(--fx-fm-text);
+  font-size: 14px; font-family: inherit; cursor: pointer;
+}
+
+.fx-search-clear {
+  flex: 0 0 auto; width: auto; height: 44px; padding: 0 10px;
+  border: 0; background: transparent; color: var(--fx-accent, #4d9cf5);
+  border-radius: 12px; cursor: pointer; font-size: 14px; font-family: inherit;
+}
+.fx-search-clear:active { background: rgba(255,255,255,0.1); }
+
+/* 搜索结果页：头部动作 / 底部按钮（对齐 MT） */
+.fx-search-act {
+  flex: 0 0 auto; width: 44px; height: 44px;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: var(--fx-fm-text);
+  border-radius: 12px; cursor: pointer;
+}
+.fx-search-act:active { background: rgba(255,255,255,0.1); }
+.fx-search-footer {
+  flex: 0 0 auto; min-height: 60px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 8px calc(8px + var(--safe-bottom));
+  border-top: 1px solid var(--fx-fm-line);
+}
+.fx-search-full {
+  flex: 0 0 auto; width: 44px; height: 40px;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: var(--fx-fm-accent, #4d9cf5);
+  border-radius: 10px; cursor: pointer;
+}
+.fx-search-foot-btns {
+  flex: 1 1 auto; display: flex; justify-content: flex-end; gap: 8px;
+}
+.fx-search-btn {
+  min-width: 72px; height: 40px; padding: 0 14px;
+  border: 0; border-radius: 10px; background: rgba(255,255,255,0.10);
+  color: var(--fx-fm-text); font-size: 15px; font-family: inherit; cursor: pointer;
+}
+.fx-search-btn.primary { color: var(--fx-fm-accent, #4d9cf5); }
+.fx-search-btn:active { background: rgba(255,255,255,0.2); }
+.fx-search-close {
+  flex: 1 1 auto; min-width: 0;
+  padding: 12px 0;
+  border: 0; border-radius: 12px;
+  background: var(--fx-accent);
+  color: var(--fx-fm-text);
+  font-size: 16px; font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+.fx-search-close:active { opacity: 0.85; }
 </style>
 </head>
 <body>
@@ -5818,13 +5944,16 @@ async function fxSearchGo() {
   const size = (document.getElementById('fxStSize') || {}).value || '';
   const time = (document.getElementById('fxStTime') || {}).value || '';
   const content = ((document.getElementById('fxStContent') || {}).value || '').trim();
-  fxModalClose(null);
   const p = FX.panes[FX.active];
   if (!p || p.arc) { fxToast('压缩包里不支持搜索'); return; }
+  fxModalClose(null);
+
+  // 记录搜索历史
   try {
     const hist = JSON.parse(localStorage.getItem('fx_search_hist') || '[]');
     localStorage.setItem('fx_search_hist', JSON.stringify([q.trim()].concat(hist.filter(x => x !== q.trim())).slice(0, 10)));
   } catch (e) {}
+
   const body = {
     path: p.path, query: q.trim(), mode: FX_ST.mode,
     case_sensitive: cc, regex: false, recursive: rec,
@@ -5838,18 +5967,24 @@ async function fxSearchGo() {
   const now = Date.now() / 1000, D = 86400;
   const T = { 'today': new Date(new Date().setHours(0, 0, 0, 0)).getTime() / 1000, '7d': now - 7 * D, '30d': now - 30 * D, '1y': now - 365 * D }[time];
   if (adv && T) body.mtime_after = Math.floor(T);
-  fxToast('搜索中…');
+
+  // 打开独立结果页
+  FX_SEARCH_RESULTS.query = q.trim();
+  FX_SEARCH_RESULTS.basePath = p.path;
+  FX_SEARCH_RESULTS.results = [];
+  fxSearchResultsOpen();
+  const listEl = document.getElementById('fxSearchResultsList');
+  if (listEl) listEl.innerHTML = '<div class="fx-loading"><div class="fx-spinner"></div>搜索中…</div>';
+
   try {
     const found = await fxPostJSON('/api/fs/search', body);
-    if (!found || !found.length) { fxToast('没有找到匹配项'); return; }
-    FX.seq[FX.active]++;
-    p.entries = sortEntries(found, FX.sort);
-    p.loading = false; p.error = '';
-    fxClearSel();
-    fxRenderPane(FX.active);
-    fxRenderChrome();
-    fxToast('找到 ' + found.length + ' 项');
-  } catch (e) { fxToast('搜索失败：' + e.message); }
+    FX_SEARCH_RESULTS.results = Array.isArray(found) ? found : [];
+    fxSearchResultsRender();
+  } catch (e) {
+    FX_SEARCH_RESULTS.results = [];
+    fxSearchResultsRender();
+    fxToast('搜索失败：' + e.message);
+  }
 }
 
 // ---------- 轻提示 ----------
@@ -7633,6 +7768,21 @@ const FX_HTML = `
     <div class="fx-pane" id="fxPane1"></div>
   </div>
   <div class="fx-bar" id="fxBar"></div>
+  <div class="fx-search-results" id="fxSearchResults">
+    <div class="fx-search-header">
+      <div class="fx-search-title" id="fxSearchResultsTitle">搜索结果</div>
+      <button class="fx-search-act" onclick="fxSearchOpen()" aria-label="搜索">${icon('search', 22)}</button>
+    </div>
+    <div class="fx-search-results-list" id="fxSearchResultsList"></div>
+    <div class="fx-search-footer">
+      <button class="fx-search-full" onclick="fxSearchResultsReset()" aria-label="清除">${icon('swap', 20)}</button>
+      <div class="fx-search-foot-btns">
+        <button class="fx-search-btn" onclick="fxSearchResultsReset()">清除</button>
+        <button class="fx-search-btn primary" onclick="fxSearchResultsClose()">关闭</button>
+      </div>
+    </div>
+  </div>
+
   <div class="fx-term" id="fxTerm">
     <div class="fx-term-head">
       <div class="fx-term-dots">
@@ -8715,6 +8865,89 @@ function fmStartPick(t, f, cb, o) { return fxLegacyStartPick(t, f, cb, o); }
  *    POST /api/apps/launch  /  uninstall   启动 / 卸载
  *    GET  /api/root/status                 提取按钮是否可用
  */
+// ===== 搜索结果：独立结果页（MT 样式）======
+
+const FX_SEARCH_RESULTS = {
+  open: false,
+  query: '',
+  recursive: false,
+  results: [],
+  basePath: '/',
+  baseArc: null,
+};
+
+function fxSearchResultsOpen() {
+  const el = document.getElementById('fxSearchResults');
+  if (!el) return;
+  FX_SEARCH_RESULTS.open = true;
+  el.classList.add('show');
+  fxRootStatus();
+}
+
+function fxSearchResultsClose() {
+  FX_SEARCH_RESULTS.open = false;
+  const el = document.getElementById('fxSearchResults');
+  if (el) el.classList.remove('show');
+  fxRootStatus();
+}
+
+function fxSearchResultsRender() {
+  const list = document.getElementById('fxSearchResultsList');
+  const title = document.getElementById('fxSearchResultsTitle');
+  if (!list) return;
+  const q = FX_SEARCH_RESULTS.query || '';
+  const results = FX_SEARCH_RESULTS.results || [];
+  if (title) title.textContent = '搜索结果(' + results.length + ')' + (q ? ' · ' + q : '');
+
+  if (!results.length) {
+    list.innerHTML = '<div class="fx-search-results-empty">没有找到匹配的文件</div>';
+    return;
+  }
+
+  const rows = results.map((e, idx) => {
+    const kind = kindOf(e);
+    const ico = icon(kind, 40);
+    const size = e.is_dir ? '' : fmtSize(e.size);
+    const time = fmtTime(e.mtime);
+    const bits = [];
+    if (time) bits.push(esc(time));
+    if (size) bits.push(esc(size));
+    const meta = bits.join('  ');
+    const full = String(e.path || '');
+    const dir = full.slice(0, Math.max(0, full.length - String(e.name || '').length));
+    return '<div class="fx-search-result-item" data-idx="' + idx + '">'
+      + '<div class="fx-search-result-ico">' + ico + '</div>'
+      + '<div class="fx-search-result-main">'
+      + '<div class="fx-search-result-name">' + esc(e.name || '') + '</div>'
+      + (meta ? '<div class="fx-search-result-meta">' + meta + '</div>' : '')
+      + '<div class="fx-search-result-path">' + esc(dir || './') + '</div>'
+      + '</div>'
+      + '</div>';
+  }).join('');
+  list.innerHTML = rows;
+
+  list.onclick = (ev) => {
+    const item = ev.target.closest ? ev.target.closest('.fx-search-result-item') : null;
+    if (!item) return;
+    const entry = FX_SEARCH_RESULTS.results[Number(item.dataset.idx)];
+    if (!entry) return;
+    fxSearchResultsClose();
+    if (entry.is_dir) { fxGoTo(entry.path, FX.active); return; }
+    if (typeof isArchive === 'function' && isArchive(entry)) { fxArcOpen(FX.active, entry.path); return; }
+    openFileByKind(entry, FX.active);
+  };
+}
+
+function fxSearchResultsReset() {
+  FX_SEARCH_RESULTS.query = '';
+  FX_SEARCH_RESULTS.results = [];
+  const title = document.getElementById('fxSearchResultsTitle');
+  if (title) title.textContent = '搜索结果(0)';
+  const list = document.getElementById('fxSearchResultsList');
+  if (list) list.innerHTML = '<div class="fx-search-results-empty">点右上角搜索图标重新搜索</div>';
+}
+
+
 const FX_APPS = {
   open: false,
   system: 0,          // 0 用户应用 / 1 系统应用

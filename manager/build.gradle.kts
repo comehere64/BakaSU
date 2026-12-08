@@ -44,17 +44,6 @@ extra["androidBuildToolsVersion"] = "37.0.0"
 extra["androidCompileNdkVersion"] = libs.versions.ndk.get()
 extra["androidSourceCompatibility"] = JavaVersion.VERSION_21
 extra["androidTargetCompatibility"] = JavaVersion.VERSION_21
-// 版本对齐官方 Baka-SU/BakaSU dev（fd147311，versionCode 35316）。
-// 以前用 git commit 数推算，fork 上多提交会把版本号顶高、和官方对不上；
-// 这里默认钉死官方值，CI 需要时可 -PKSU_VERSION_CODE / -PKSU_VERSION_NAME 覆盖。
-extra["managerVersionCode"] = (project.findProperty("KSU_VERSION_CODE")?.toString()?.toIntOrNull()) ?: 35316
-extra["managerVersionName"] = project.findProperty("KSU_VERSION_NAME")?.toString() ?: "v4.2.0-rc3"
-extra["isPrBuild"] = project.findProperty("IS_PR_BUILD")?.toString()?.toBoolean() ?: false
-extra["defaultManagerPackageName"] = "com.resukisu.resukisu"
-extra["managerPackageName"] = project.findProperty("KSU_PACKAGE_NAME")?.toString() ?: extra["defaultManagerPackageName"]
-extra["defaultManagerAppName"] = if (extra["isPrBuild"] == true) "BakaSU PR" else "BakaSU"
-extra["managerName"] = project.findProperty("KSU_NAME")?.toString() ?: extra["defaultManagerAppName"]
-
 val isSpoofedBuild = project.findProperty("IS_SPOOFED_BUILD")?.toString()?.toBoolean() ?: false
 
 fun getGitCommitCount(): Int = providers.exec {
@@ -70,3 +59,16 @@ fun getGitDescribe(): String {
     }
     return desc
 }
+
+// 版本号跟随仓库提交数自动推算（offset 与内核 Kbuild / 官方 CI 保持一致），不再写死。
+// 仍可用 -PKSU_VERSION_CODE / -PKSU_VERSION_NAME 显式覆盖。
+extra["managerVersionCode"] = project.findProperty("KSU_VERSION_CODE")?.toString()?.toIntOrNull()
+    ?: (getGitCommitCount() + 30700)
+extra["managerVersionName"] = project.findProperty("KSU_VERSION_NAME")?.toString()
+    ?: getGitDescribe()
+extra["isPrBuild"] = project.findProperty("IS_PR_BUILD")?.toString()?.toBoolean() ?: false
+extra["defaultManagerPackageName"] = "com.resukisu.resukisu"
+extra["managerPackageName"] = project.findProperty("KSU_PACKAGE_NAME")?.toString() ?: extra["defaultManagerPackageName"]
+extra["defaultManagerAppName"] = if (extra["isPrBuild"] == true) "BakaSU PR" else "BakaSU"
+extra["managerName"] = project.findProperty("KSU_NAME")?.toString() ?: extra["defaultManagerAppName"]
+
