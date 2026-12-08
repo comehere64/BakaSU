@@ -696,20 +696,24 @@ body.modal-open { overflow: hidden; }
 /* ===== 双栏各自的下拉刷新 =====
    每一栏顶部放一条独立指示器；只在列表滚到顶时生效，
    避免和「长按拖选」「左右滑」抢手势。 */
+/* 参与正常流（不是 absolute）：撑高时把列表整体往下推，
+   这才是 MT 那种「拉出一块空间」的手感；absolute 只会盖住列表。 */
 .fx-pane-pull {
-  position: absolute; left: 0; right: 0; top: 0;
+  flex: 0 0 auto;
   height: 0; overflow: hidden;
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  font-size: 12px; color: var(--fx-fm-dim);
-  background: var(--fx-fm-bg);
-  z-index: 4;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  font-size: 12.5px; color: var(--fx-fm-dim);
+  background: var(--fx-fm-panel);
   will-change: height;
   pointer-events: none;
+  transition: none;
 }
 .fx-pane-pull .fx-pull-dot {
-  width: 14px; height: 14px; border-radius: 50%;
-  border: 2px solid var(--fx-fm-dim); border-top-color: transparent;
+  width: 15px; height: 15px; border-radius: 50%;
+  border: 2.5px solid var(--fx-fm-dim);
+  border-top-color: transparent;
   box-sizing: border-box;
+  flex: 0 0 auto;
 }
 .fx-pane-pull.ready { color: var(--fx-accent); }
 .fx-pane-pull.ready .fx-pull-dot { border-color: var(--fx-accent); border-top-color: transparent; }
@@ -731,6 +735,9 @@ body.modal-open { overflow: hidden; }
 .fx-pane-list {
   position: relative;
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  /* pan-y 交给浏览器时，下拉手势会被列表滚动吃掉；
+     这里保留 pan-y 以维持正常滚动，下拉由 JS 用 preventDefault 接管。 */
+  touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   /* 手机上滚动条会像一条随滑动移动的分隔线（中间栏右缘/右栏右缘），按需求隐藏 */
@@ -6652,6 +6659,7 @@ function fxPullTouchMove(ev, paneIndex) {
   if (list && list.scrollTop > 0) { FX_PULL.active = false; return false; }
   FX_PULL.pulling = true;
   FX_PULL.dist = dy;
+  if (list) list.scrollTop = 0;   // 钉在顶部，避免下拉过程中列表自己回弹
   // 阻尼：越往下越沉
   const h = Math.min(90, dy * 0.55);
   fxPullSetHeight(paneIndex, h);
