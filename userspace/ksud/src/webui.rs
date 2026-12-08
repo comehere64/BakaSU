@@ -3798,7 +3798,6 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
-
 fn request_token(req: &HttpRequest) -> String {
     if let Some((_, query)) = req.path.split_once('?') {
         for pair in query.split('&') {
