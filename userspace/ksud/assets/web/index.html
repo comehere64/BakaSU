@@ -5753,6 +5753,8 @@ function addressHTML(o) {
   if (st.disk) sub.push('储存: ' + st.disk);
 
   return `<div class="fx-titlebar">`
+    + `<button class="fx-tb-btn" onclick="fxDrawerSheet()" title="菜单">`
+    + icon('menu', 22) + `</button>`
     + `<div class="fx-tb-main" onclick="fxPathSheet()">`
     + `<div class="fx-tb-path" id="fxTbPath">${esc(o.path || '/')}</div>`
     + (sub.length ? `<div class="fx-tb-sub" id="fxTbSub">${esc(sub.join('   '))}</div>` : '')
@@ -8208,6 +8210,30 @@ let fxBooted = false;
 // ===== MT 形态的菜单（左侧抽屉 / 右侧三点 / 长按多选） =====
 
 /** 左侧抽屉：对标 MT 左上角那个「三」。 */
+
+/** 左侧抽屉：对标 MT 左上角那个「三」。 */
+function fxDrawerSheet() {
+  // 与 MT 一致：存储/搜索/全选/过滤/排序/视图/终端/隐藏文件/书签/首页/交换/退出
+  const items = [
+    { icon: 'storage', label: '存储空间', onclick: 'fxSheetClose();fxStorageSheet()' },
+    { icon: 'search',  label: '搜索',     onclick: 'fxSheetClose();fxSearchOpen()' },
+    { icon: 'check',   label: '全选',     onclick: 'fxSheetClose();fxToggleSelectAll()' },
+    { icon: 'filter',  label: '过滤',     onclick: 'fxSheetClose();fxFilterSheet()' },
+    { icon: 'sort',    label: '排序方式', onclick: 'fxSheetClose();fxSortSheet()' },
+    { icon: 'view',    label: FX.panes[FX.active].view === 'grid' ? '列表视图' : '图标视图',
+      onclick: 'fxSheetClose();fxToggleView()' },
+    { icon: 'terminal', label: '打开终端', onclick: 'fxSheetClose();fxTermOpen()' },
+    { icon: 'eye',      label: '隐藏文件',
+      sub: FX.showHidden ? '显示中' : '已隐藏', hasSub: true,
+      onclick: 'fxSheetClose();fxToggleHidden()' },
+    { icon: 'bookmark', label: '添加书签', onclick: 'fxSheetClose();fxAddBookmark()' },
+    { icon: 'home',     label: '设为首页', onclick: 'fxSheetClose();fxSetHome()' },
+    { icon: 'swap',     label: '交换窗口', onclick: 'fxSheetClose();fxSwapPanes()' },
+    { icon: 'exit',     label: '退出',     danger: true,
+      onclick: 'fxSheetClose();fxExitFileManager()' },
+  ];
+  fxSheet(sheetHTML({ title: '文件管理', items, side: 'left' }));
+}
 
 /** 退出文件管理器（回设置页）。 */
 function fxExitFileManager() {
