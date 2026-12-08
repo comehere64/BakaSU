@@ -691,15 +691,6 @@ body.modal-open { overflow: hidden; }
 }
 /* 左右两栏之间一条分隔线（MT 就是一条细线）。用类而不是相邻选择器，稳定些 */
 .fx-pane.fx-pane-right { border-left: 1px solid var(--fx-fm-line); }
-/* 窄屏双栏：每栏只剩 ~50vw，文件名字被压得看不清。
-   窄屏把右栏收起，只留左栏，宽度够读；两栏布局留给 >= 600px。 */
-@media (max-width: 599px) {
-  .fx-panes.single .fx-pane-right { display: none; }
-  .fx-panes.single .fx-pane { flex: 1 1 100%; }
-}
-/* 分隔线在单栏时不需要 */
-.fx-panes.single .fx-pane.fx-pane-right { border-left: 0; }
-
 /* 活动栏用顶部一条高亮，而不是整圈边框，免得左右栏宽度跳变 */
 .fx-pane.active::before {
   content: '';
@@ -6163,13 +6154,6 @@ const $ = id => document.getElementById(id);
 
 /** 只重画面板本体，不动地址栏和底栏，避免滚动位置被重置。 */
 
-/** 窄屏自动切换单栏（双栏在手机上每栏只有半屏宽，文件名字读不清）。 */
-function fxSyncPaneMode() {
-  const host = document.getElementById('fxPanes');
-  if (!host) return;
-  const narrow = (window.innerWidth || 0) < 600;
-  host.classList.toggle('single', narrow);
-}
 
 function fxRenderPane(i) {
   const p = FX.panes[i];
@@ -7990,7 +7974,6 @@ const FX_HTML = `
 `;
 
 let fxBooted = false;
-let fxPaneModeBound = false;
 
 
 
@@ -8933,12 +8916,6 @@ function fxOpen(target) {
     FX.panes[1].path = '/data/adb';
     FX.panes[0].hist = [FX.panes[0].path]; FX.panes[0].hpos = 0;
     FX.panes[1].hist = [FX.panes[1].path]; FX.panes[1].hpos = 0;
-    fxSyncPaneMode();
-    if (!fxPaneModeBound) {
-      fxPaneModeBound = true;
-      window.addEventListener('resize', fxSyncPaneMode);
-      window.addEventListener('orientationchange', () => setTimeout(fxSyncPaneMode, 120));
-    }
     fxRenderAll();
     fxBindGestures();
     fxBindTermInput();
