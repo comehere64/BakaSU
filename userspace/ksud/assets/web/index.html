@@ -692,6 +692,29 @@ body.modal-open { overflow: hidden; }
 /* 左右两栏之间一条分隔线（MT 就是一条细线）。用类而不是相邻选择器，稳定些 */
 .fx-pane.fx-pane-right { border-left: 1px solid var(--fx-fm-line); }
 /* 活动栏用顶部一条高亮，而不是整圈边框，免得左右栏宽度跳变 */
+
+/* ===== 双栏各自的下拉刷新 =====
+   每一栏顶部放一条独立指示器；只在列表滚到顶时生效，
+   避免和「长按拖选」「左右滑」抢手势。 */
+.fx-pane-pull {
+  position: absolute; left: 0; right: 0; top: 0;
+  height: 0; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 12px; color: var(--fx-fm-dim);
+  background: var(--fx-fm-bg);
+  z-index: 4;
+  will-change: height;
+  pointer-events: none;
+}
+.fx-pane-pull .fx-pull-dot {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--fx-fm-dim); border-top-color: transparent;
+  box-sizing: border-box;
+}
+.fx-pane-pull.ready { color: var(--fx-accent); }
+.fx-pane-pull.ready .fx-pull-dot { border-color: var(--fx-accent); border-top-color: transparent; }
+.fx-pane-pull.spin .fx-pull-dot { animation: fxSpin 0.7s linear infinite; }
+@keyframes fxSpin { to { transform: rotate(360deg); } }
 .fx-pane.active::before {
   content: '';
   position: absolute; left: 0; right: 0; top: 0; height: 2px;
@@ -1045,6 +1068,13 @@ body.modal-open { overflow: hidden; }
 @keyframes fxDlgIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: none; } }
 .fx-dlg-title { font-size: 19px; font-weight: 400; color: #1a1a1a; margin-bottom: 12px; }
 .fx-dlg-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.fx-hex-note { font-size: 12px; color: #6e6e73; margin-bottom: 8px; }
+.fx-hex pre {
+  margin: 0; font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 11px; line-height: 1.45; white-space: pre; overflow: auto;
+  max-height: 60vh; color: #1a1a1a;
+}
+
 .fx-dlg-text { font-size: 14px; line-height: 1.7; color: #333333; word-break: break-all; }
 .fx-dlg-label { display: block; font-size: 12px; color: var(--fx-text3); margin-bottom: 6px; }
 .fx-dlg-input {
@@ -5704,6 +5734,7 @@ function paneHTML(p, o) {
   else body = rows.join('');
 
   return `<div id="__FX_PANE_ID__" class="fx-pane${o.right ? ' fx-pane-right' : ''}${o.active ? ' active' : ''}${p.arc ? ' arc' : ''}"${view === 'grid' ? ' data-view="grid"' : ''}>`
+    + `<div class="fx-pane-pull"><span class="fx-pull-dot"></span><span>下拉刷新</span></div>`
     + `<div class="fx-pane-list" style="--fx-count:${list.length}">${body}</div>`
     + `</div>`;
 }
@@ -5722,8 +5753,6 @@ function addressHTML(o) {
   if (st.disk) sub.push('储存: ' + st.disk);
 
   return `<div class="fx-titlebar">`
-    + `<button class="fx-tb-btn" onclick="fxDrawerSheet()" title="菜单">`
-    + icon('menu', 22) + `</button>`
     + `<div class="fx-tb-main" onclick="fxPathSheet()">`
     + `<div class="fx-tb-path" id="fxTbPath">${esc(o.path || '/')}</div>`
     + (sub.length ? `<div class="fx-tb-sub" id="fxTbSub">${esc(sub.join('   '))}</div>` : '')
@@ -6548,6 +6577,117 @@ const FX_SWIPE_MAX = 96;        // 行最多被推开多远
  * 整体替换面板节点的 —— 每渲染一次，绑好的监听就跟着旧节点一起丢了，
  * 第二次点行就没反应。现在容器只建一次，监听永远有效。
  */
+
+// ===== 双栏各自下拉刷新 =====
+// 独立于长按拖选：只有在列表滚到顶部、且是竖直向下拖动时才接管手势。
+const FX_PULL = {
+  active: false,
+  pane: -1,
+  startY: 0,
+  dist: 0,
+  threshold: 64,
+  pulling: false,
+};
+
+function fxPullEl(paneIndex) {
+  const pane = document.getElementById('fxPane' + paneIndex);
+  return pane ? pane.querySelector('.fx-pane-pull') : null;
+}
+
+function fxPullListEl(paneIndex) {
+  const pane = document.getElementById('fxPane' + paneIndex);
+  return pane ? pane.querySelector('.fx-pane-list') : null;
+}
+
+function fxPullReset(paneIndex, keep) {
+  const el = fxPullEl(paneIndex);
+  if (!el) return;
+  el.style.transition = 'height 0.22s ease';
+  el.style.height = '0px';
+  el.classList.remove('ready', 'spin');
+  if (!keep) FX_PULL.pulling = false;
+}
+
+function fxPullSetHeight(paneIndex, h) {
+  const el = fxPullEl(paneIndex);
+  if (!el) return;
+  el.style.transition = 'none';
+  el.style.height = Math.max(0, Math.min(h, 90)) + 'px';
+}
+
+/** 处理下拉：返回 true 表示已接管本次手势（不再走拖选/横滑） */
+function fxPullTouchStart(ev, paneIndex) {
+  FX_PULL.active = false;
+  FX_PULL.pane = -1;
+  if (!ev.touches || ev.touches.length !== 1) return false;
+  const list = fxPullListEl(paneIndex);
+  if (!list) return false;
+  // 只有滚到顶才允许下拉
+  if (list.scrollTop > 0) return false;
+  FX_PULL.active = true;
+  FX_PULL.pane = paneIndex;
+  FX_PULL.startY = ev.touches[0].clientY;
+  FX_PULL.startX = ev.touches[0].clientX;
+  FX_PULL.dist = 0;
+  return false;
+}
+
+function fxPullTouchMove(ev, paneIndex) {
+  if (!FX_PULL.active || FX_PULL.pane !== paneIndex) return false;
+  if (!ev.touches || ev.touches.length !== 1) return false;
+  const dy = ev.touches[0].clientY - FX_PULL.startY;
+  const dx = ev.touches[0].clientX - FX_PULL.startX;
+  // 横向意图更明显就交回给横滑逻辑
+  if (!FX_PULL.pulling && Math.abs(dx) > Math.abs(dy)) {
+    FX_PULL.active = false;
+    return false;
+  }
+  if (dy <= 0) {
+    if (FX_PULL.pulling) { fxPullSetHeight(paneIndex, 0); FX_PULL.pulling = false; }
+    return false;
+  }
+  const list = fxPullListEl(paneIndex);
+  if (list && list.scrollTop > 0) { FX_PULL.active = false; return false; }
+  FX_PULL.pulling = true;
+  FX_PULL.dist = dy;
+  // 阻尼：越往下越沉
+  const h = Math.min(90, dy * 0.55);
+  fxPullSetHeight(paneIndex, h);
+  const el = fxPullEl(paneIndex);
+  if (el) {
+    const ready = dy >= FX_PULL.threshold;
+    el.classList.toggle('ready', ready);
+    const txt = el.querySelector('span:last-child');
+    if (txt) txt.textContent = ready ? '松开刷新' : '下拉刷新';
+  }
+  return true;   // 接管，阻止列表滚动
+}
+
+function fxPullTouchEnd(paneIndex) {
+  if (!FX_PULL.active && !FX_PULL.pulling) return;
+  const pane = FX_PULL.pane;
+  const triggered = FX_PULL.pulling && FX_PULL.dist >= FX_PULL.threshold;
+  FX_PULL.active = false;
+  FX_PULL.pulling = false;
+  FX_PULL.dist = 0;
+  if (pane < 0) return;
+  const el = fxPullEl(pane);
+  if (triggered) {
+    if (el) {
+      el.style.transition = 'height 0.15s ease';
+      el.style.height = '40px';
+      el.classList.add('spin');
+      const txt = el.querySelector('span:last-child');
+      if (txt) txt.textContent = '刷新中…';
+    }
+    Promise.resolve(fxLoad(pane))
+      .catch(() => {})
+      .then(() => setTimeout(() => fxPullReset(pane), 260));
+  } else {
+    fxPullReset(pane);
+  }
+}
+
 function fxBindGestures() {
   const root = document.getElementById('fxPanes');
   if (!root || root.dataset.bound === '1') return;
@@ -6586,18 +6726,32 @@ function fxBindGestures() {
   root.addEventListener('touchstart', ev => {
     const tgt = ev && ev.target;
     const i = paneOf(tgt);
-    if (i >= 0) fxTouchStart(ev, i);
+    if (i < 0) return;
+    fxPullTouchStart(ev, i);      // 记录起点，决定这次是不是下拉
+    fxTouchStart(ev, i);
   }, { passive: true });
 
   // touchmove 要 preventDefault，用非 passive
   root.addEventListener('touchmove', ev => {
     const tgt = ev && ev.target;
     const i = paneOf(tgt);
-    if (i >= 0) fxTouchMove(ev, i);
+    if (i < 0) return;
+    if (fxPullTouchMove(ev, i)) {
+      // 下拉刷新接管本次手势：阻止列表跟着滚动
+      if (ev.cancelable) ev.preventDefault();
+      return;
+    }
+    fxTouchMove(ev, i);
   }, { passive: false });
 
-  root.addEventListener('touchend', () => fxTouchEnd(), { passive: true });
-  root.addEventListener('touchcancel', () => fxTouchEnd(), { passive: true });
+  root.addEventListener('touchend', () => {
+    fxPullTouchEnd(FX_PULL.pane);
+    fxTouchEnd();
+  }, { passive: true });
+  root.addEventListener('touchcancel', () => {
+    fxPullTouchEnd(FX_PULL.pane);
+    fxTouchEnd();
+  }, { passive: true });
 }
 
 function fxRowEntry(paneIndex, row) {
@@ -6654,16 +6808,19 @@ function openFileByKind(entry, paneIndex) {
   if (entry.is_dir) { fxGoTo(path, pi); return; }
   if (typeof isArchive === 'function' && isArchive(entry)) { fxArcOpen(pi, path); return; }
   if (/\.log$/i.test(lower)) { fxViewFile(path); return; }
-  const TEXT_RE = /\.(txt|md|markdown|json|xml|conf|cfg|ini|properties|prop|yml|yaml|sh|bash|zsh|rc|profile|toml|csv|tsv|host|env|gitignore|lock|gradle|kts|java|kt|c|h|cc|cpp|hpp|rs|py|js|mjs|ts|css|scss|html?|nginx|service|desktop|patch|diff|sql|go|php|rb|lua|pl)$/i;
+  // 脚本类（.sh 等）：单击不直接进编辑器，先给出「编辑 / 只读查看 / 执行 / 打开方式」
+  if (/\.(sh|bash|zsh|fish|py|pl|lua|rb)$/i.test(lower)) { fxScriptSheet(entry, pi); return; }
+  const TEXT_RE = /\.(txt|md|markdown|json|xml|conf|cfg|ini|properties|prop|yml|yaml|rc|profile|toml|csv|tsv|host|env|gitignore|lock|gradle|kts|java|kt|c|h|cc|cpp|hpp|rs|js|mjs|ts|css|scss|html?|nginx|service|desktop|patch|diff|sql|go|php)$/i;
   if (TEXT_RE.test(lower)) { fxEditFile(path); return; }
   if (/\.(png|jpe?g|gif|webp|bmp|svg|ico|avif|heic|heif|tiff?)$/i.test(lower)) { fxPreview(path, 'image'); return; }
   if (/\.(mp4|m4v|webm|mov|3gp|mkv|avi|flv|wmv)$/i.test(lower)) { fxPreview(path, 'video'); return; }
   if (/\.(mp3|wav|flac|m4a|ogg|aac|opus|wma)$/i.test(lower)) { fxPreview(path, 'audio'); return; }
   if (/\.(apk|apks|xapk)$/i.test(lower)) { fxApkInfo(path); return; }
   if (/\.(zip|tar|gz|tgz|xz|bz2|7z|rar|zst)$/i.test(lower)) { fxArcOpen(pi, path); return; }
-  // 明确的二进制 / 镜像 / 文档类型，不塞进文本编辑器
-  if (/\.(img|bin|so|odex|vdex|oat|dex|elf|exe|dll|jar|class|arsc|ttf|otf|woff2?|pdf|docx?|xlsx?|pptx?|iso|dmg)$/i.test(lower)) {
-    fxToast('二进制/镜像文件，建议用「打开方式」'); return;
+  // 二进制 / 镜像 / 文档：原来直接 toast 拒绝，等于「打不开」。
+  // 现在给出可执行的动作（十六进制查看 / 只读文本 / 打开方式 / 属性）。
+  if (/\.(img|bin|so|odex|vdex|oat|dex|elf|exe|dll|jar|class|arsc|ttf|otf|woff2?|pdf|docx?|xlsx?|pptx?|iso|dmg|zip|7z|rar)$/i.test(lower)) {
+    fxBinarySheet(entry, pi); return;
   }
   // 无扩展名 / 未知类型：按文本用编辑器打开（过大先提示，避免卡死）
   if (typeof entry.size === 'number' && entry.size > 2 * 1024 * 1024) {
@@ -6671,6 +6828,77 @@ function openFileByKind(entry, paneIndex) {
   }
   fxEditFile(path);
 }
+
+/** 脚本文件：单击先给动作，而不是直接进编辑器。 */
+function fxScriptSheet(entry, paneIndex) {
+  if (!entry) return;
+  const path = entry.path;
+  const name = entry.name || path.split('/').pop();
+  const idx = FX.panes[FX.active].entries.indexOf(entry);
+  const pick = `FX.sel.clear();FX.sel.add(${jsq(path)});FX.active=${'${FX.active}'};`;
+  const items = [
+    { icon: 'text', label: '编辑', onclick: `fxSheetClose();fxEditFile(${jsq(path)})` },
+    { icon: 'eye', label: '只读查看', onclick: `fxSheetClose();fxViewFile(${jsq(path)})` },
+    { icon: 'terminal', label: '执行', onclick: `fxSheetClose();${pick}fxExecSelected()` },
+    { icon: 'info', label: '属性', onclick: `fxSheetClose();${pick}fxPropsSelected()` },
+  ];
+  fxSheet(sheetHTML({ title: name, items }));
+}
+
+/** 二进制/镜像：给出「十六进制查看」等动作，别再一句「建议打开方式」了事。 */
+function fxBinarySheet(entry, paneIndex) {
+  if (!entry) return;
+  const path = entry.path;
+  const name = entry.name || path.split('/').pop();
+  const lower = String(name).toLowerCase();
+  const items = [
+    { icon: 'text', label: '十六进制查看', onclick: `fxSheetClose();fxHexView(${jsq(path)})` },
+  ];
+  // APK / APKS 仍可直接看包信息
+  if (/\.(apk|apks|xapk)$/i.test(lower)) {
+    items.unshift({ icon: 'apps', label: '安装包信息', onclick: `fxSheetClose();fxApkInfo(${jsq(path)})` });
+  }
+  // 压缩包直接进浏览
+  if (/\.(zip|7z|rar)$/i.test(lower)) {
+    items.unshift({ icon: 'unzip', label: '打开压缩包', onclick: `fxSheetClose();fxArcOpen(${FX.active},${jsq(path)})` });
+  }
+  items.push({ icon: 'text', label: '仍按文本打开', onclick: `fxSheetClose();fxEditFile(${jsq(path)})` });
+  items.push({ icon: 'info', label: '属性', onclick: `fxSheetClose();FX.sel.clear();FX.sel.add(${jsq(path)});fxPropsSelected()` });
+  fxSheet(sheetHTML({ title: name, items }));
+}
+
+/** 十六进制查看（只读，分块读，避免大文件卡死）。 */
+async function fxHexView(path) {
+  fxModal({
+    title: '十六进制 · ' + String(path).split('/').pop(),
+    wide: true,
+    body: '<div class="fx-dlg-text">读取中…</div>',
+    buttons: [{ label: '关闭', value: true, primary: true }],
+  });
+  const root = document.getElementById('fxModal');
+  const bodyEl = root ? root.querySelector('.fx-dlg-body') : null;
+  if (!bodyEl) return;
+  try {
+    const res = await fetch(API_BASE + '/api/fs/raw?path=' + encodeURIComponent(path));
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const buf = new Uint8Array(await res.arrayBuffer());
+    const LIMIT = 64 * 1024;               // 只看前 64KB
+    const n = Math.min(buf.length, LIMIT);
+    const lines = [];
+    for (let off = 0; off < n; off += 16) {
+      const chunk = buf.subarray(off, Math.min(off + 16, n));
+      const hex = Array.from(chunk).map(b => b.toString(16).padStart(2, '0')).join(' ');
+      const asc = Array.from(chunk).map(b => (b >= 32 && b < 127) ? String.fromCharCode(b) : '.').join('');
+      lines.push(off.toString(16).padStart(8, '0') + '  ' + hex.padEnd(47, ' ') + '  |' + asc + '|');
+    }
+    bodyEl.innerHTML = '<div class="fx-hex">'
+      + (buf.length > LIMIT ? '<div class="fx-hex-note">文件较大，仅显示前 64 KB（共 ' + buf.length + ' 字节）</div>' : '')
+      + '<pre>' + esc(lines.join('\n')) + '</pre></div>';
+  } catch (e) {
+    bodyEl.innerHTML = '<div class="fx-dlg-text">读取失败：' + esc(e.message || String(e)) + '</div>';
+  }
+}
+
 function fxOpenFile(entry, paneIndex) {
   if (typeof openFileByKind === 'function') { openFileByKind(entry, paneIndex); return; }
   fxToast('没有可用的打开方式');
@@ -7980,31 +8208,6 @@ let fxBooted = false;
 // ===== MT 形态的菜单（左侧抽屉 / 右侧三点 / 长按多选） =====
 
 /** 左侧抽屉：对标 MT 左上角那个「三」。 */
-function fxDrawerSheet() {
-  // 顺序照 MT：存储/刷新/搜索/全选/过滤/排序/终端/隐藏文件/书签/首页/交换窗口/退出
-  const items = [
-    { icon: 'storage', label: '存储空间', onclick: 'fxSheetClose();fxStorageSheet()' },
-    { icon: 'bookmark', label: '快速跳转', onclick: 'fxSheetClose();fxRootsSheet()' },
-    { icon: 'refresh',  label: '刷新',     onclick: 'fxSheetClose();fxLoad(FX.active)' },
-    { icon: 'search',   label: '搜索',     onclick: 'fxSheetClose();fxSearchOpen()' },
-    { icon: 'check',    label: '全选',     onclick: 'fxSheetClose();fxToggleSelectAll()' },
-    { icon: 'filter',   label: '过滤',     onclick: 'fxSheetClose();fxFilterSheet()' },
-    { icon: 'sort',     label: '排序方式', onclick: 'fxSheetClose();fxSortSheet()' },
-    { icon: 'view',     label: FX.panes[FX.active].view === 'grid' ? '列表视图' : '图标视图',
-      onclick: 'fxSheetClose();fxToggleView()' },
-    { icon: 'terminal', label: '打开终端', onclick: 'fxSheetClose();fxTermOpen()' },
-    { icon: 'eye',      label: '隐藏文件',
-      sub: FX.showHidden ? '显示中' : '已隐藏', hasSub: true,
-      onclick: 'fxSheetClose();fxToggleHidden()' },
-    { icon: 'bookmark', label: '添加书签', onclick: 'fxSheetClose();fxAddBookmark()' },
-    { icon: 'home',     label: '设为首页', onclick: 'fxSheetClose();fxSetHome()' },
-    { icon: 'swap',     label: '交换窗口', onclick: 'fxSheetClose();fxSwapPanes()' },
-    { icon: 'exit',     label: '退出',     danger: true,
-      onclick: 'fxSheetClose();fxExitFileManager()' },
-  ];
-  // 左侧抽屉从左上角滑出（之前用了右侧三点那种贴右上的面板）
-  fxSheet(sheetHTML({ title: '文件管理', items, side: 'left' }));
-}
 
 /** 退出文件管理器（回设置页）。 */
 function fxExitFileManager() {
@@ -8049,8 +8252,6 @@ function fxMoreSheet() {
     items.push({ icon: 'perm', label: '权限', onclick: 'fxSheetClose();fxPermSelected()' });
   }
   items.push({ icon: 'apps', label: '已安装应用', onclick: 'fxSheetClose();fxAppsOpen()' });
-  items.push({ icon: 'bookmark', label: '快速跳转', onclick: 'fxSheetClose();fxRootsSheet()' });
-  items.push({ icon: 'refresh', label: '刷新', onclick: 'fxSheetClose();fxLoad(FX.active)' });
   fxSheet(sheetHTML({ title: '更多', items }));
 }
 
