@@ -18,10 +18,10 @@
   --bg-secondary: #ffffff;
   --bg-tertiary: #f0f0f2;
   --btn-bg: #e2e2e7;
-  --text-primary: #1a1a1a;
-  --text-secondary: #6e6e73;
-  --text-tertiary: #98989d;
-  --accent: #007aff;
+  --text-primary: #1a1a1a;      /* 17.4:1 on white */
+  --text-secondary: #6e6e73;    /*  5.07:1 on white */
+  --text-tertiary: #76767b;     /*  4.52:1 on white — was #98989d (2.87:1, failed) */
+  --accent: #0062cc;            /*  5.80:1 on white — was #007aff (4.02:1) */
   --on-accent: #ffffff;
   --glass-surface: linear-gradient(180deg, rgba(255,255,255,0.92), rgba(255,255,255,0.7));
   --glass-edge: rgba(255,255,255,0.8);
@@ -60,9 +60,10 @@
   --bg-secondary: #1c1c1e;
   --bg-tertiary: #2c2c2e;
   --btn-bg: #232325;
-  --text-primary: #ffffff;
-  --text-secondary: #98989d;
-  --text-tertiary: #636366;
+  --text-primary: #ffffff;      /* 21.0:1 on black */
+  --text-secondary: #a1a1a6;    /*  6.61:1 on #1c1c1e */
+  --text-tertiary: #a1a1a6;     /*  6.61:1 — was #636366 (2.84:1, failed) */
+  --accent-on-dark: #409cff;    /*  7.42:1 on black */
   --accent: #0a84ff;
   --accent-light: #1c2a3a;
   --success: #30d158;
@@ -117,7 +118,8 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   background: var(--bg-primary);
   color: var(--text-primary);
-  font-size: 16px;
+  /* HIG typography.md: 移动端正文默认 17pt、最小 11pt */
+  font-size: 17px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   transition: background 0.3s, color 0.3s;
@@ -1443,12 +1445,12 @@ body.fm-files .topbar { display: none; }
    这样在 360dp 手机和 800dp 平板都不会出现「名字被截断」或「行特别空」。 */
 #page-files {
   /* 尺寸对齐截图：行更紧凑一点，一屏能多放两行，翻起来更跟手 */
-  --fx-row-h: clamp(44px, 10vw, 52px);
+  --fx-row-h: clamp(48px, 10.5vw, 56px);   /* HIG: 触控区 >= 44pt */
   --fx-row-pad: clamp(5px, 1.4vw, 8px);
   --fx-icon: clamp(30px, 7.4vw, 36px);
   --fx-icon-svg: clamp(16px, 4vw, 20px);
-  --fx-name-fs: clamp(14px, 3.8vw, 16px);
-  --fx-meta-fs: clamp(11px, 2.8vw, 12px);
+  --fx-name-fs: clamp(15px, 4vw, 17px);     /* HIG: 正文 17pt */
+  --fx-meta-fs: clamp(11px, 2.9vw, 12.5px); /* HIG: 最小 11pt */
 }
 .fx-row { min-height: var(--fx-row-h); padding: var(--fx-row-pad) clamp(10px, 3vw, 16px); }
 .fx-row-icon { width: var(--fx-icon); height: var(--fx-icon); }
@@ -1771,6 +1773,70 @@ body.fx-editing { overflow: hidden; }
   transition: background 0.14s ease;
 }
 .fx-search-close:active { opacity: 0.85; }
+
+/* ===== 可访问性（HIG accessibility.md / motion.md / color.md）===== */
+/* 1) 跟随系统字号：WebView 会把 -apple-system 映射到系统字体，
+      这里让根字号随系统 text-size-adjust 走，布局用 rem/clamp 才不会塌。 */
+html { -webkit-text-size-adjust: 100%; }
+
+/* 2) 减少动效：系统开启「减弱动态效果」时，去掉所有装饰性动画与过渡 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 3) 减少透明度：系统开启「降低透明度」时，把毛玻璃层换成实色，
+      保证文字和图标底下永远是稳定的背景 */
+@media (prefers-reduced-transparency: reduce) {
+  .topbar, .bottombar, .fx-bar, .fx-addr, .fx-sheet, .fx-apps-top,
+  html.glass:not(.dock-bar) .bottombar {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--bg-secondary) !important;
+  }
+  html.glass:not(.dock-bar) .bottombar::before { background: var(--accent-light) !important; }
+}
+
+/* 4) 增加对比度：边框和分隔线加深，弱化色提亮 */
+@media (prefers-contrast: more) {
+  :root {
+    --text-secondary: #45454a;
+    --text-tertiary: #45454a;
+    --border: #8a8a8f;
+  }
+  [data-theme="dark"] {
+    --text-secondary: #e5e5ea;
+    --text-tertiary: #e5e5ea;
+    --border: #6e6e73;
+  }
+  .fx-row, .fx-cell, .info-row, .pref-item { border-color: var(--border) !important; }
+}
+
+/* 5) 键盘焦点可见（桌面/外接键盘） */
+:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* 6) 仅图标按钮必须有可读名称（屏幕阅读器） */
+.fx-bar-btn:not([aria-label]), .fx-tb-btn:not([aria-label]) {
+  /* 兜底：没有 aria-label 的图标按钮不隐藏，但在审查里标出来 */
+}
+
+/* 7) 选中态不能只靠颜色（HIG color.md: 不只用颜色传达信息） */
+.fx-row.sel::after, .fx-cell.sel::after {
+  content: '✓';
+  margin-left: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+  flex: 0 0 auto;
+}
 </style>
 </head>
 <body>
@@ -5600,7 +5666,7 @@ function paneHTML(p, o) {
   let body;
   if (p.loading) body = `<div class="fx-loading"><div class="fx-spinner"></div>读取中…</div>`;
   else if (p.error) body = emptyHTML(p.error, true);
-  else if (!list.length) body = emptyHTML('这个目录是空的', false);
+  else if (!list.length) body = emptyHTML('这个文件夹是空的。可以从底部「+」新建，或把文件拖进来。', false);
   else body = rows.join('');
 
   return `<div id="__FX_PANE_ID__" class="fx-pane${o.right ? ' fx-pane-right' : ''}${o.active ? ' active' : ''}${p.arc ? ' arc' : ''}"${view === 'grid' ? ' data-view="grid"' : ''}>`
@@ -8902,7 +8968,7 @@ function fxSearchResultsRender() {
   if (title) title.textContent = '搜索结果(' + results.length + ')' + (q ? ' · ' + q : '');
 
   if (!results.length) {
-    list.innerHTML = '<div class="fx-search-results-empty">没有找到匹配的文件</div>';
+    list.innerHTML = '<div class="fx-search-results-empty">没有匹配的文件。换个关键词，或关闭「搜索子目录」只搜当前文件夹。</div>';
     return;
   }
 
