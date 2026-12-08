@@ -2249,7 +2249,10 @@ fn handle_request(stream: &mut TcpStream, req: &HttpRequest, peer: Option<u32>) 
     if let Some(uid) = peer
         && !allowed_peer_uid(uid)
     {
-        log::warn!("Rejected {} {path}: peer uid {uid} not in allowlist", req.method);
+        log::warn!(
+            "Rejected {} {path}: peer uid {uid} not in allowlist",
+            req.method
+        );
         return forbidden_response(stream, path == "/" || path == "/index.html");
     }
 
