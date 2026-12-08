@@ -54,6 +54,17 @@
   --safe-bottom: var(--window-inset-bottom, env(safe-area-inset-bottom, 0px));
   /* bottombar 实高 68px（padding 6×2 + inner 56）+ 底距 12px = 80px，留 6px 呼吸 */
   --bottom-space: calc(86px + var(--safe-bottom));
+  /* ---- 层级（单一来源，避免互相盖住）----
+     页面内容 < 浮动条 < 全屏页 < 弹窗 < 面板 < 提示 < 全局报错 */
+  --z-topbar: 100;
+  --z-bottombar: 100;
+  --z-fullpage: 70;
+  --z-editor: 65;
+  --z-dialog: 340;
+  --z-fm-modal: 360;
+  --z-sheet: 400;
+  --z-toast: 500;
+  --z-alert: 3000;
 }
 [data-theme="dark"] {
   --bg-primary: #000000;
@@ -142,7 +153,7 @@ body {
 }
 .icon-btn:active { background: var(--bg-tertiary); }
 .icon-btn svg { width: 24px; height: 24px; }
-.content { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.content { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .content::-webkit-scrollbar { display: none; }
 .pull-refresh {
   display: flex; align-items: center; justify-content: center;
@@ -154,7 +165,7 @@ body {
 .refresh-icon { width: 20px; height: 20px; margin-right: 8px; }
 .page { display: none; padding: 12px 12px var(--bottom-space); animation: fadeIn 0.25s ease; }
 .page.active { display: block; }
-#page-files.active { display: flex; flex-direction: column; height: 100%; position: relative; }
+#page-files.active { display: flex; flex-direction: column; height: 100%; min-height: 0; position: relative; animation: none; }
 body.fm-files #app {
   background-image:
     radial-gradient(120% 55% at 50% 0%, color-mix(in srgb, var(--accent-light) 55%, transparent), transparent 72%),
@@ -297,7 +308,7 @@ body.fm-files .topbar { background: transparent; backdrop-filter: none; -webkit-
    新文件管理器把 #page-files 整个换掉了，连带把原来的 #fmModal 节点也弄没了，
    于是 fmDialog() 里 document.getElementById('fmModalTitle').textContent 直接空指针
    ——「首页主题」打不开报 Cannot set properties of null 就是这个。这里把外壳补回来。 */
-.fm-modal { position: fixed; inset: 0; z-index: 360; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,0.45); }
+.fm-modal { position: fixed; inset: 0; z-index: var(--z-fm-modal); display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,0.45); }
 .fm-modal.show { display: flex; animation: fadeIn 0.14s ease-out; }
 .fm-modal-card { width: 100%; max-width: min(88vw, 420px); max-height: 80vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--bg-secondary); color: var(--text-primary); border-radius: 16px; padding: 16px; box-shadow: 0 14px 44px rgba(0,0,0,0.4); }
 .fm-modal-title { font-size: 18px; font-weight: 600; margin-bottom: 12px; }
@@ -310,7 +321,7 @@ body.modal-open { overflow: hidden; }
 .modal-close { width: 32px; height: 32px; border-radius: 50%; border: none; background: var(--btn-bg); color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .modal-close svg { width: 18px; height: 18px; }
 .modal-body { padding: 16px; }
-.toast { position: fixed; top: 70px; left: 50%; transform: translateX(-50%) translateY(-20px); background: rgba(0,0,0,0.8); color: white; padding: 10px 20px; border-radius: 20px; font-size: 14px; z-index: 300; opacity: 0; transition: all 0.3s; pointer-events: none; white-space: nowrap; }
+.toast { position: fixed; top: 70px; left: 50%; transform: translateX(-50%) translateY(-20px); background: rgba(0,0,0,0.8); color: white; padding: 10px 20px; border-radius: 20px; font-size: 14px; z-index: var(--z-toast); opacity: 0; transition: all 0.3s; pointer-events: none; white-space: nowrap; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 20px; text-align: center; }
 .empty-icon { width: 64px; height: 64px; border-radius: 50%; background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
@@ -680,6 +691,15 @@ body.modal-open { overflow: hidden; }
 }
 /* 左右两栏之间一条分隔线（MT 就是一条细线）。用类而不是相邻选择器，稳定些 */
 .fx-pane.fx-pane-right { border-left: 1px solid var(--fx-fm-line); }
+/* 窄屏双栏：每栏只剩 ~50vw，文件名字被压得看不清。
+   窄屏把右栏收起，只留左栏，宽度够读；两栏布局留给 >= 600px。 */
+@media (max-width: 599px) {
+  .fx-panes.single .fx-pane-right { display: none; }
+  .fx-panes.single .fx-pane { flex: 1 1 100%; }
+}
+/* 分隔线在单栏时不需要 */
+.fx-panes.single .fx-pane.fx-pane-right { border-left: 0; }
+
 /* 活动栏用顶部一条高亮，而不是整圈边框，免得左右栏宽度跳变 */
 .fx-pane.active::before {
   content: '';
@@ -883,7 +903,7 @@ body.modal-open { overflow: hidden; }
 /* ---------- 底部弹出面板 ---------- */
 /* 抽屉/菜单：实心深灰竖排，跟 MT 一致。左滑出，不是从下面弹。 */
 .fx-sheet-mask {
-  position: fixed; inset: 0; z-index: 320;
+  position: fixed; inset: 0; z-index: var(--z-sheet);   /* 必须高于弹窗，否则弹窗里的「搜索类型」面板会被盖住 */
   display: block;
   background: transparent;
   animation: fxFade 0.12s ease-out;
@@ -916,6 +936,21 @@ body.modal-open { overflow: hidden; }
 }
 .fx-sheet-body { display: flex; flex-direction: column; }
 .fx-sheet.fx-sheet-wide { width: min(80vw, 320px); }
+/* 下拉式面板：紧贴触发按钮下方弹出（搜索类型、排序等）。
+   之前一律用「右上角三点」的定位，面板会跑到屏幕右上角、和按钮脱节，
+   宽 220px 还会把「文件名包含的文本」截成「文件名包含的…」。 */
+.fx-sheet.fx-sheet-pop {
+  position: fixed;
+  top: auto; right: auto; bottom: auto; left: auto;
+  width: max-content;
+  min-width: 200px;
+  max-width: min(92vw, 360px);
+  padding: 4px 0;
+  animation: fxPopIn 0.14s ease-out;
+}
+.fx-sheet.fx-sheet-pop .fx-sheet-title { white-space: nowrap; }
+.fx-sheet.fx-sheet-pop .fx-sheet-item { white-space: nowrap; }
+
 /* 左侧抽屉：从左上角滑出，而不是右侧三点那种贴右上的面板 */
 .fx-sheet.fx-sheet-left { left: 8px; right: auto; width: min(50vw, 240px); animation: fxPopInLeft 0.16s ease-out; }
 .fx-sheet.fx-sheet-left.fx-sheet-wide { width: min(80vw, 320px); }
@@ -985,9 +1020,10 @@ body.modal-open { overflow: hidden; }
 .fx-sheet-sep { height: 1px; background: var(--fx-sheet-line); margin: 6px 0; }
 /* ---------- 对话框 ---------- */
 .fx-dlg-mask {
-  position: fixed; inset: 0; z-index: 340;
+  position: fixed; inset: 0; z-index: var(--z-dialog);
   display: flex; align-items: center; justify-content: center;
-  padding: 20px; background: rgba(0, 0, 0, 0.42);
+  padding: max(20px, calc(var(--safe-top) + 12px)) 20px max(20px, calc(var(--safe-bottom) + 12px));
+  background: rgba(0, 0, 0, 0.42);
   animation: fxFade 0.14s ease-out;
 }
 .fx-dlg {
@@ -999,7 +1035,10 @@ body.modal-open { overflow: hidden; }
   border-radius: 14px;
   padding: 14px 16px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.34);
-  max-height: 68vh; display: flex; flex-direction: column;
+  /* 高级搜索展开后内容很高：68vh 会溢出到键盘/安全区外，按钮点不到。
+     用 dvh 并扣掉安全区，同时靠 fx-dlg-body 内部滚动。 */
+  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 96px);
+  display: flex; flex-direction: column;
   animation: fxDlgIn 0.18s ease-out;
 }
 /* 右上角关闭：对话框再大也能明确退出，不用猜哪里算「空白」 */
@@ -1472,7 +1511,11 @@ body.fm-files .topbar { display: none; }
 /* 文件管理页要占满整个宽度：外面 .content 的左右内边距会让它两边各缩进去一截，
    看起来「上下宽窄不对」。这里只在文件页生效，其它页面不动。 */
 body.fm-files .content { padding-left: 0 !important; padding-right: 0 !important; }
-body.fm-files #page-files { padding-left: 0 !important; padding-right: 0 !important; }
+body.fm-files #page-files {
+  padding: 0 !important;     /* 原来只清了左右，底部还留着 --bottom-space(86px)，
+                                与 height:100% 叠加后把底部操作栏推出屏幕 */
+  height: 100%;
+}
 /* 顶栏和底栏左右也别再多留白，MT 是贴着屏幕边的 */
 body.fm-files .fx-titlebar { padding-left: 4px; padding-right: 4px; }
 body.fm-files .fx-bar { padding-left: 0; padding-right: 0; }
@@ -5937,8 +5980,14 @@ function fxStPickType() {
   const items = [
     ['contains', '文件名包含的文本'], ['starts', '文件名开头的文本'], ['ends', '文件名结尾的文本'],
     ['exact', '文件名完全匹配'], ['wildcard', '文件名通配符'],
-  ].map(([v, l]) => ({ icon: 'text', label: l + (FX_ST.mode === v ? '（当前）' : ''), onclick: `fxSheetClose();fxStSetType('${v}')` }));
-  fxSheet(sheetHTML({ title: '搜索类型', items, side: 'left' }));
+  ].map(([v, l]) => ({
+    icon: 'text',
+    label: l + (FX_ST.mode === v ? '（当前）' : ''),
+    onclick: `fxSheetClose();fxStSetType('${v}')`,
+  }));
+  // 贴着「搜索类型」按钮往下弹，而不是飞到屏幕右上角
+  const anchor = document.getElementById('fxStType');
+  fxSheetAt(sheetHTML({ title: '搜索类型', items }), anchor);
 }
 function fxStHistory() {
   let h = [];
@@ -6113,6 +6162,15 @@ const fxPostJSON = (path, body) => fxApi(path, {
 const $ = id => document.getElementById(id);
 
 /** 只重画面板本体，不动地址栏和底栏，避免滚动位置被重置。 */
+
+/** 窄屏自动切换单栏（双栏在手机上每栏只有半屏宽，文件名字读不清）。 */
+function fxSyncPaneMode() {
+  const host = document.getElementById('fxPanes');
+  if (!host) return;
+  const narrow = (window.innerWidth || 0) < 600;
+  host.classList.toggle('single', narrow);
+}
+
 function fxRenderPane(i) {
   const p = FX.panes[i];
   const host = $('fxPane' + i);
@@ -6939,14 +6997,18 @@ async function fxBatchInstall() {
 // ---------- 面板容器 ----------
 
 let fxSheetStamp = 0;
+let fxSheetLastHtml = '';
 function fxSheet(html) {
   const host0 = document.getElementById('fxSheetHost');
   const now = Date.now();
-  // 去重：触摸长按会走「计时器 → fxSelActionSheet」，同一时刻系统还可能补一个
-  // contextmenu → fxItemSheet，两个面板就会叠在一起（用户说的「长按出现两个」）。
-  // 这里 800ms 内只允许开一个面板，第二次直接忽略。
-  if (now - fxSheetStamp < 800 && host0 && host0.innerHTML) return;
+  // 去重只针对「同一次长按事件重复弹同一个面板」：触摸长按会走
+  // 「计时器 → fxSelActionSheet」，系统还会补一个 contextmenu → fxItemSheet。
+  // 以前用「800ms 内一律只允许一个」来挡，结果连正常点击（比如搜索里连续
+  // 换两次搜索类型）也会被吞掉 —— 点了没反应。现在只比较内容是否相同。
+  const same = !!fxSheetLastHtml && fxSheetLastHtml === html;
+  if (same && now - fxSheetStamp < 800 && host0 && host0.innerHTML) return;
   fxSheetStamp = now;
+  fxSheetLastHtml = html;
   const old = document.getElementById('fxSheetHost');
   if (old) old.innerHTML = '';
   const host = old || document.body;
@@ -6954,6 +7016,44 @@ function fxSheet(html) {
     document.body.insertAdjacentHTML('beforeend', '<div id="fxSheetHost"></div>');
   }
   document.getElementById('fxSheetHost').innerHTML = html;
+}
+
+
+/** 在某个元素下方弹出面板（贴合触发按钮，而不是飞到屏幕右上角）。 */
+function fxSheetAt(html, anchorEl, opts) {
+  fxSheet(html);
+  const o = opts || {};
+  const host = document.getElementById('fxSheetHost');
+  if (!host) return;
+  const sheet = host.querySelector('.fx-sheet');
+  if (!sheet) return;
+  sheet.classList.add('fx-sheet-pop');
+  const place = () => {
+    const rect = anchorEl && anchorEl.getBoundingClientRect
+      ? anchorEl.getBoundingClientRect()
+      : null;
+    const vw = window.innerWidth || 360;
+    const vh = window.innerHeight || 640;
+    const sw = sheet.offsetWidth || 220;
+    const sh = sheet.offsetHeight || 200;
+    let left = rect ? rect.left : 12;
+    let top = rect ? rect.bottom + 6 : 60;
+    // 右边界收敛
+    if (left + sw > vw - 8) left = Math.max(8, vw - 8 - sw);
+    if (left < 8) left = 8;
+    // 下方放不下就翻到上方
+    if (rect && top + sh > vh - 8) {
+      top = Math.max(8, rect.top - sh - 6);
+    }
+    sheet.style.left = left + 'px';
+    sheet.style.top = top + 'px';
+    sheet.style.right = 'auto';
+    sheet.style.bottom = 'auto';
+  };
+  place();
+  // 字体/内容渲染完再校一次，避免测量偏小导致越界
+  requestAnimationFrame(place);
+  if (o.after) o.after(sheet);
 }
 
 function fxSheetClose(ev) {
@@ -7890,6 +7990,7 @@ const FX_HTML = `
 `;
 
 let fxBooted = false;
+let fxPaneModeBound = false;
 
 
 
@@ -8832,6 +8933,12 @@ function fxOpen(target) {
     FX.panes[1].path = '/data/adb';
     FX.panes[0].hist = [FX.panes[0].path]; FX.panes[0].hpos = 0;
     FX.panes[1].hist = [FX.panes[1].path]; FX.panes[1].hpos = 0;
+    fxSyncPaneMode();
+    if (!fxPaneModeBound) {
+      fxPaneModeBound = true;
+      window.addEventListener('resize', fxSyncPaneMode);
+      window.addEventListener('orientationchange', () => setTimeout(fxSyncPaneMode, 120));
+    }
     fxRenderAll();
     fxBindGestures();
     fxBindTermInput();
