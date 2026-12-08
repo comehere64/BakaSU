@@ -322,7 +322,9 @@ pub struct SearchParams {
     pub content_regex: bool,
 }
 
-fn search_name_rule(params: &SearchParams) -> Result<Option<Box<dyn Fn(&str) -> bool + Send + Sync>>> {
+fn search_name_rule(
+    params: &SearchParams,
+) -> Result<Option<Box<dyn Fn(&str) -> bool + Send + Sync>>> {
     let q = params.query.trim();
     if q.is_empty() {
         return Ok(None);
@@ -332,26 +334,42 @@ fn search_name_rule(params: &SearchParams) -> Result<Option<Box<dyn Fn(&str) -> 
         let re = regex_lite::Regex::new(q).with_context(|| format!("正则无效：{q}"))?;
         return Ok(Some(Box::new(move |name: &str| re.is_match(name))));
     }
-    let needle = if case { q.to_string() } else { q.to_lowercase() };
+    let needle = if case {
+        q.to_string()
+    } else {
+        q.to_lowercase()
+    };
     let rule: Box<dyn Fn(&str) -> bool + Send + Sync> = match params.mode.as_str() {
         "starts" => {
             let n = needle.clone();
             Box::new(move |name: &str| {
-                let s = if case { name.to_string() } else { name.to_lowercase() };
+                let s = if case {
+                    name.to_string()
+                } else {
+                    name.to_lowercase()
+                };
                 s.starts_with(&n)
             })
         }
         "ends" => {
             let n = needle.clone();
             Box::new(move |name: &str| {
-                let s = if case { name.to_string() } else { name.to_lowercase() };
+                let s = if case {
+                    name.to_string()
+                } else {
+                    name.to_lowercase()
+                };
                 s.ends_with(&n)
             })
         }
         "exact" => {
             let n = needle.clone();
             Box::new(move |name: &str| {
-                let s = if case { name.to_string() } else { name.to_lowercase() };
+                let s = if case {
+                    name.to_string()
+                } else {
+                    name.to_lowercase()
+                };
                 s == n
             })
         }
@@ -375,7 +393,11 @@ fn search_name_rule(params: &SearchParams) -> Result<Option<Box<dyn Fn(&str) -> 
         _ => {
             let n = needle.clone();
             Box::new(move |name: &str| {
-                let s = if case { name.to_string() } else { name.to_lowercase() };
+                let s = if case {
+                    name.to_string()
+                } else {
+                    name.to_lowercase()
+                };
                 s.contains(&n)
             })
         }
@@ -383,7 +405,9 @@ fn search_name_rule(params: &SearchParams) -> Result<Option<Box<dyn Fn(&str) -> 
     Ok(Some(rule))
 }
 
-fn search_content_rule(params: &SearchParams) -> Result<Option<Box<dyn Fn(&str) -> bool + Send + Sync>>> {
+fn search_content_rule(
+    params: &SearchParams,
+) -> Result<Option<Box<dyn Fn(&str) -> bool + Send + Sync>>> {
     let Some(q) = params.content.as_deref() else {
         return Ok(None);
     };
@@ -402,7 +426,11 @@ fn search_content_rule(params: &SearchParams) -> Result<Option<Box<dyn Fn(&str) 
     };
     let case = params.content_case_sensitive;
     Ok(Some(Box::new(move |text: &str| {
-        let s = if case { text.to_string() } else { text.to_lowercase() };
+        let s = if case {
+            text.to_string()
+        } else {
+            text.to_lowercase()
+        };
         s.contains(&needle)
     })))
 }
@@ -509,7 +537,6 @@ pub fn search_params(
     });
     Ok(found)
 }
-
 
 pub fn create_dir(path: &str) -> Result<()> {
     let dir = Path::new(path);
