@@ -5857,6 +5857,8 @@ function fxSelSheet() {
 
 /** 搜索：MT 是输入关键字后在当前目录递归找。 */
 const FX_ST = { mode: 'contains' };
+// 搜索历史只驻留内存，页面关闭即忘，避免把用户搜过的路径留在本地存储里
+let FX_SEARCH_HIST = [];
 function fxStTypeLabel() {
   return ({ contains: '文件名包含的文本', starts: '文件名开头的文本', ends: '文件名结尾的文本', exact: '文件名完全匹配', wildcard: '文件名通配符' }[FX_ST.mode] || '文件名包含的文本') + ' ▾';
 }
@@ -5874,7 +5876,7 @@ function fxStPickType() {
 }
 function fxStHistory() {
   let h = [];
-  try { h = JSON.parse(localStorage.getItem('fx_search_hist') || '[]'); } catch (e) {}
+  h = FX_SEARCH_HIST.slice();
   if (!h.length) { fxToast('暂无搜索历史'); return; }
   const items = h.map(s => ({ icon: 'text', label: s, onclick: 'fxSheetClose();var _i=document.getElementById(\'fxSearchInput\');if(_i){_i.value=' + JSON.stringify(s) + ';}' }));
   fxSheet(sheetHTML({ title: '搜索历史', items, side: 'left' }));
@@ -5950,8 +5952,8 @@ async function fxSearchGo() {
 
   // 记录搜索历史
   try {
-    const hist = JSON.parse(localStorage.getItem('fx_search_hist') || '[]');
-    localStorage.setItem('fx_search_hist', JSON.stringify([q.trim()].concat(hist.filter(x => x !== q.trim())).slice(0, 10)));
+    // 只在内存里留最近 10 条：搜索词往往包含隐私路径，不写 localStorage。
+    FX_SEARCH_HIST = [q.trim()].concat(FX_SEARCH_HIST.filter(x => x !== q.trim())).slice(0, 10);
   } catch (e) {}
 
   const body = {
