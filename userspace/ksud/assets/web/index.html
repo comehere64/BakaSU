@@ -716,6 +716,10 @@ body.modal-open { overflow: hidden; }
 /* 底栏：悬浮 + 液态玻璃
    用 position:absolute 脱离 flex 布局，列表因此能一直延伸到底部；
    同时给列表留出底部安全内边距，避免最后一行被玻璃条盖住。 */
+/* 底栏：悬浮 + 半透明色块 + 噪点纹理（不依赖 backdrop-filter）
+   部分定制 ROM / WebView 会禁用 backdrop-filter，模糊会完全失效，
+   那样玻璃条就变成一块纯色板。这里改用「半透明色块 + 细噪点」的做法：
+   观感接近磨砂玻璃，且在任何 WebView 上表现一致。 */
 .fx-bar {
   position: absolute;
   left: 10px; right: 10px;
@@ -726,10 +730,14 @@ body.modal-open { overflow: hidden; }
   padding: 4px 6px;
   border-radius: 22px;
 
-  /* 液态玻璃：半透明底 + 强模糊 + 高光描边 + 内外阴影 */
-  background: color-mix(in srgb, var(--bg-secondary) 62%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
+  /* 半透明色块：62% 不透明度，底下内容隐约可见 */
+  background-color: color-mix(in srgb, var(--bg-secondary) 78%, transparent);
+  /* 噪点纹理：内联 SVG feTurbulence，无需外部资源，缩放会平铺 */
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='120' height='120' filter='url(%23n)' opacity='0.055'/></svg>");
+  background-size: 120px 120px;
+  background-repeat: repeat;
+  background-blend-mode: soft-light;
+
   border: 0.5px solid color-mix(in srgb, var(--text-primary) 14%, transparent);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, #ffffff 45%, transparent),
@@ -739,7 +747,7 @@ body.modal-open { overflow: hidden; }
   overflow: hidden;
   isolation: isolate;
 }
-/* 顶部一层高光，做出玻璃的"厚度感" */
+/* 顶部高光：做出玻璃的"厚度感" */
 .fx-bar::before {
   content: '';
   position: absolute; inset: 0;
@@ -752,14 +760,27 @@ body.modal-open { overflow: hidden; }
   z-index: 0;
 }
 .fx-bar > * { position: relative; z-index: 1; }
+
 [data-theme="dark"] .fx-bar {
-  background: color-mix(in srgb, #2a2a2c 55%, transparent);
+  background-color: color-mix(in srgb, #2a2a2c 72%, transparent);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='120' height='120' filter='url(%23n)' opacity='0.075'/></svg>");
+  background-blend-mode: overlay;
   border-color: color-mix(in srgb, #ffffff 16%, transparent);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, #ffffff 16%, transparent),
     inset 0 -1px 0 rgba(0,0,0,0.35),
-    0 8px 28px rgba(0,0,0,0.45);
+    0 8px 28px rgba(0,0,0,0.45),
+    0 2px 6px rgba(0,0,0,0.30);
 }
+
+/* 支持 backdrop-filter 的环境：再叠一层模糊，接近真玻璃（不支持则忽略） */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .fx-bar {
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+  }
+}
+
 .fx-bar-btn { border-radius: 16px; }
 .fx-bar-btn:active { background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
 
