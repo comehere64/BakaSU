@@ -686,6 +686,64 @@ body.modal-open { overflow: hidden; }
 
 /* ---------- 双栏 ---------- */
 
+
+/* ===== miuix / HyperOS 风格硬化 ===== */
+:root {
+  --miuix-radius-card: 20px;     /* HyperOS 面板圆角更大 */
+  --miuix-radius-group: 16px;
+  --miuix-radius-pill: 999px;
+  --miuix-line: 1px;
+}
+/* 卡片：更大的圆角 + 柔和阴影（HyperOS 那种"浮起来"的感觉） */
+.fx-pane {
+  border-radius: var(--miuix-radius-card);
+  background: var(--bg-secondary);
+}
+[data-theme="dark"] .fx-pane { background: #1b1b1b; }
+
+/* 行：HyperOS 的行更高、左右留白更多，图标带底色圆角块 */
+.fx-row { min-height: 56px; padding: 10px 14px; gap: 12px; }
+.fx-row-icon {
+  width: 38px; height: 38px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-tertiary); flex: 0 0 auto;
+}
+[data-theme="dark"] .fx-row-icon { background: #2c2c2c; }
+.fx-row-name { font-size: 16px; font-weight: 500; }
+.fx-row-meta { font-size: 12.5px; color: var(--text-tertiary); margin-top: 3px; }
+
+/* 顶栏：HyperOS 是大标题 + 副标题，去掉按钮的圆形底 */
+.fx-titlebar { padding: 6px 10px; border-bottom: 0; }
+.fx-tb-path { font-size: 18px; font-weight: 600; }
+.fx-tb-sub { font-size: 12.5px; color: var(--text-tertiary); }
+.fx-tb-btn { border-radius: 14px; }
+.fx-tb-btn:active { background: var(--bg-tertiary); }
+
+/* 底栏：胶囊容器 + 图标均分（HyperOS 底部操作条） */
+.fx-bar {
+  margin: 6px 10px 10px;
+  border-radius: var(--miuix-radius-card);
+  background: var(--bg-secondary);
+  border-top: 0;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  min-height: 56px;
+  padding: 4px 6px;
+}
+[data-theme="dark"] .fx-bar { background: #1b1b1b; box-shadow: none; }
+.fx-bar-btn { border-radius: 14px; }
+.fx-bar-btn:active { background: var(--bg-tertiary); }
+
+/* 面板：HyperOS 的圆角 + 间距 */
+.fx-sheet { border-radius: var(--miuix-radius-card); padding: 6px 0; }
+.fx-sheet-item { min-height: 52px; padding: 0 16px; border-radius: 0; }
+.fx-sheet-item:active { background: var(--bg-tertiary); }
+
+/* 弹窗：更大圆角 */
+.fx-dlg { border-radius: var(--miuix-radius-card); }
+
+/* 图标视图：HyperOS 的大圆角方块 */
+.fx-cell { border-radius: var(--miuix-radius-group); }
+
 /* ===== miuix 视觉：圆角卡片 + 细分割线 ===== */
 :root {
   --miuix-radius-card: 16px;
@@ -693,11 +751,6 @@ body.modal-open { overflow: hidden; }
   --miuix-radius-pill: 999px;
 }
 /* 两栏各做成一张卡片，中间留缝 */
-.fx-panes { gap: 8px; padding: 8px; }
-.fx-pane {
-  border-radius: var(--miuix-radius-card);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-}
 [data-theme="dark"] .fx-pane { box-shadow: none; }
 /* 右栏不再需要分隔线（卡片已经有边界） */
 .fx-pane.fx-pane-right { border-left: 0; }
@@ -712,11 +765,13 @@ body.modal-open { overflow: hidden; }
 .fx-dlg { border-radius: var(--miuix-radius-card); }
 .fx-panes {
   flex: 1 1 auto; min-height: 0;
-  display: flex; flex-direction: row;   /* MT 的双栏是一左一右 */
-  gap: 0; padding: 0;
+  display: flex; flex-direction: row;   /* 双栏一左一右 */
+  gap: 8px; padding: 8px;               /* miuix：两栏各为卡片，中间留缝 */
 }
 .fx-pane {
   flex: 1 1 0; min-width: 0; min-height: 0;
+  border-radius: var(--miuix-radius-card);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
   display: flex; flex-direction: column;
   background: var(--fx-fm-panel);
   border: 0;
@@ -5864,7 +5919,7 @@ function sheetHTML(o) {
       + `</button>`;
   }).join('');
 
-  return `<div class="fx-sheet-mask" onclick="fxSheetClose(event)">`
+  return `<div class="fx-sheet-mask" onclick="fxSheetClose(event)" onpointerdown="event.stopPropagation()" ontouchstart="event.stopPropagation()">`
     + `<div class="fx-sheet${o.side === 'left' ? ' fx-sheet-left' : ''}" onclick="event.stopPropagation()">`
     + (o.title ? `<div class="fx-sheet-title">${esc(o.title)}</div>` : '')
     + `<div class="fx-sheet-body">${items}</div>`
@@ -7272,7 +7327,21 @@ function fxSheet(html) {
   if (!old) {
     document.body.insertAdjacentHTML('beforeend', '<div id="fxSheetHost"></div>');
   }
-  document.getElementById('fxSheetHost').innerHTML = html;
+  const hostEl = document.getElementById('fxSheetHost');
+  hostEl.innerHTML = html;
+  // 面板吞掉冒泡事件，避免菜单项点击穿透到 #fxPanes 的行点击
+  // （那是「跳转两次」的根因）。
+  // 注意：必须用冒泡阶段，且排除面板内部节点 —— 用捕获阶段会连按钮自己的
+  // onclick 一起吞掉，表现就是「点了校验没反应」。
+  if (!hostEl.dataset.guard) {
+    hostEl.dataset.guard = '1';
+    ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(evt => {
+      hostEl.addEventListener(evt, e => {
+        // 事件源在面板内部：允许它照常处理，只阻断继续向 #fxPanes 冒泡
+        e.stopPropagation();
+      }, false);
+    });
+  }
 }
 
 
@@ -8120,7 +8189,7 @@ async function fxRootsSheet() {
     + `<span class="fx-sheet-ico">${icon('add', 20)}</span>`
     + `<span class="fx-sheet-txt">添加书签</span><span class="fx-sheet-mark"></span></button>`);
 
-  fxSheet(`<div class="fx-sheet-mask" onclick="fxSheetClose(event)">`
+  fxSheet(`<div class="fx-sheet-mask" onclick="fxSheetClose(event)" onpointerdown="event.stopPropagation()" ontouchstart="event.stopPropagation()">`
     + `<div class="fx-sheet fx-sheet-left" onclick="event.stopPropagation()">`
     + `<div class="fx-sheet-title">快速跳转</div>`
     + `<div class="fx-sheet-body">${rows.join('')}</div>`
@@ -8175,7 +8244,7 @@ async function fxStorageSheet() {
       + bar
       + `</div>`;
   }).join('');
-  fxSheet(`<div class="fx-sheet-mask" onclick="fxSheetClose(event)">`
+  fxSheet(`<div class="fx-sheet-mask" onclick="fxSheetClose(event)" onpointerdown="event.stopPropagation()" ontouchstart="event.stopPropagation()">`
     + `<div class="fx-sheet fx-sheet-left fx-sheet-wide" onclick="event.stopPropagation()">`
     + `<div class="fx-sheet-title">存储</div>`
     + `<div class="fx-sheet-body">${rows}</div></div></div>`);
