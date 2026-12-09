@@ -703,12 +703,6 @@ body.modal-open { overflow: hidden; }
 
 /* 行：HyperOS 的行更高、左右留白更多，图标带底色圆角块 */
 .fx-row { min-height: 56px; padding: 10px 14px; gap: 12px; }
-.fx-row-icon {
-  width: 38px; height: 38px; border-radius: 12px;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--bg-tertiary); flex: 0 0 auto;
-}
-[data-theme="dark"] .fx-row-icon { background: #2c2c2c; }
 .fx-row-name { font-size: 16px; font-weight: 500; }
 .fx-row-meta { font-size: 12.5px; color: var(--text-tertiary); margin-top: 3px; }
 
@@ -879,12 +873,15 @@ body.modal-open { overflow: hidden; }
 .fx-row.pickable .fx-row-name { color: var(--fx-accent); }
 .fx-row.fx-up { min-height: 52px; }
 .fx-row.fx-up .fx-row-icon { background: transparent; color: var(--fx-fm-dim); }
+/* 图标块：背景走主题变量（原来硬编码 #2f2f32，深色下和卡片底色
+   层次对不上，看起来像一块突兀的白/灰方块）。 */
 .fx-row-icon {
   flex: 0 0 auto;
   width: var(--fx-icon, 34px); height: var(--fx-icon, 34px);
   display: flex; align-items: center; justify-content: center;
-  color: #cfcfd4;
-  background: #2f2f32; border-radius: 8px;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  border-radius: var(--miuix-radius-sm, 10px);
 }
 .fx-row-icon svg { width: var(--fx-icon-svg, 19px); height: var(--fx-icon-svg, 19px); }
 .fx-row.dir .fx-row-icon { color: #f0c040; }
@@ -1604,8 +1601,8 @@ body.fm-files .topbar { display: none; }
   /* 尺寸对齐截图：行更紧凑一点，一屏能多放两行，翻起来更跟手 */
   --fx-row-h: clamp(48px, 10.5vw, 56px);   /* HIG: 触控区 >= 44pt */
   --fx-row-pad: clamp(5px, 1.4vw, 8px);
-  --fx-icon: clamp(30px, 7.4vw, 36px);
-  --fx-icon-svg: clamp(16px, 4vw, 20px);
+  --fx-icon: clamp(34px, 8.4vw, 40px);
+  --fx-icon-svg: clamp(17px, 4.3vw, 21px);
   --fx-name-fs: clamp(15px, 4vw, 17px);     /* HIG: 正文 17pt */
   --fx-meta-fs: clamp(11px, 2.9vw, 12.5px); /* HIG: 最小 11pt */
 }
@@ -2011,10 +2008,10 @@ html { -webkit-text-size-adjust: 100%; }
 }
 /* 行：更高、图标带底色块 */
 .fx-row { min-height: var(--row-h); padding: 10px 14px; }
+/* 图标容器：尺寸交给 --fx-icon 令牌（响应式），这里只管外观 */
 .fx-row-icon {
-  width: 38px; height: 38px; border-radius: var(--miuix-radius-sm);
+  border-radius: var(--miuix-radius-sm);
   display: flex; align-items: center; justify-content: center;
-  background: var(--bg-tertiary);
 }
 .fx-row-name { font-size: 16px; font-weight: 500; }
 .fx-row-meta { font-size: 12.5px; margin-top: 3px; }
@@ -6298,6 +6295,7 @@ const FX = {
   drag: null,                     // 长按拖选
   anchor: null,                   // 长按起始行
   longSheetAt: 0,                 // 长按已弹面板时间戳（吞掉补发的 contextmenu）
+  touchSeenAt: 0,                 // 最近一次触摸时间（判断 contextmenu 是否来自触屏）
   seq: [0, 0],                    // 每次加载自增，用来丢弃过期响应
   showHidden: false,              // MT 的「显示隐藏文件」
   filter: '',                     // MT 的「过滤」：只看某一类文件
@@ -6851,9 +6849,16 @@ function fxBindGestures() {
   });
 
   root.addEventListener('contextmenu', ev => {
-    // 右键/长按的「单项菜单」。触摸长按时计时器也会弹多选面板，
-    // 由 fxSheet 里的 800ms 去重保证最终只会出现一个面板。
+    // 触屏设备上，长按必然先走 touchstart 计时器 → fxSelActionSheet（多选面板），
+    // 系统随后还会补一个 contextmenu。两个都会弹窗，这就是「长按弹两个窗口」。
+    // 这里直接彻底关掉 contextmenu 弹窗：触屏只保留多选面板。
+    // 只有在没有触摸交互（桌面右键）时，才允许弹单项菜单。
     ev.preventDefault();
+    const touchDriven = FX.longSheetAt || FX.touchSeenAt;
+    if (touchDriven && Date.now() - touchDriven < 1200) {
+      FX.longSheetAt = 0;
+      return;
+    }
     const tgt = ev && ev.target;
     const i = paneOf(tgt);
     if (i < 0) return;
@@ -6861,11 +6866,6 @@ function fxBindGestures() {
     if (!row) return;
     const entry = fxRowEntry(i, row);
     if (!entry) return;
-    // 长按已经弹过面板，这次 contextmenu 是同一手势补发，吞掉
-    if (FX.longSheetAt && Date.now() - FX.longSheetAt < 800) {
-      FX.longSheetAt = 0;
-      return;
-    }
     FX.active = i;
     if (!FX.sel.has(entry.path)) { FX.sel.clear(); FX.sel.add(entry.path); fxSyncSelDom(); fxRenderChrome(); }
     fxItemSheet(entry, i);
@@ -6875,6 +6875,7 @@ function fxBindGestures() {
     const tgt = ev && ev.target;
     const i = paneOf(tgt);
     if (i < 0) return;
+    FX.touchSeenAt = Date.now();  // 标记：这是触屏交互，contextmenu 不应再弹
     fxPullTouchStart(ev, i);      // 记录起点，决定这次是不是下拉
     fxTouchStart(ev, i);
   }, { passive: true });
