@@ -747,7 +747,7 @@ body.modal-open { overflow: hidden; }
 /* 两栏各做成一张卡片，中间留缝 */
 [data-theme="dark"] .fx-pane { box-shadow: none; }
 /* 右栏不再需要分隔线（卡片已经有边界） */
-.fx-pane.fx-pane-right { border-left: 0; }
+.fx-pane.fx-pane-right { border-left: 1px solid var(--divider); }
 /* 行：miuix 的分割线更淡，最后一行不留线 */
 .fx-row { border-bottom: 1px solid var(--divider); }
 .fx-row:last-child { border-bottom: 0; }
@@ -759,13 +759,14 @@ body.modal-open { overflow: hidden; }
 .fx-dlg { border-radius: var(--miuix-radius-card); }
 .fx-panes {
   flex: 1 1 auto; min-height: 0;
-  display: flex; flex-direction: row;   /* 双栏一左一右 */
-  gap: 8px; padding: 8px;               /* miuix：两栏各为卡片，中间留缝 */
+  display: flex; flex-direction: row;   /* 双栏一左一右，中间不留缝（MT 是贴合的一道分界线） */
+  gap: 0; padding: 0;
 }
 .fx-pane {
   flex: 1 1 0; min-width: 0; min-height: 0;
-  border-radius: var(--miuix-radius-card);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  /* 贴合式双栏：不做卡片圆角，靠中间一条分界线区分 */
+  border-radius: 0;
+  box-shadow: none;
   display: flex; flex-direction: column;
   background: var(--fx-fm-panel);
   border: 0;
@@ -1599,12 +1600,13 @@ body.fm-files .topbar { display: none; }
    这样在 360dp 手机和 800dp 平板都不会出现「名字被截断」或「行特别空」。 */
 #page-files {
   /* 尺寸对齐截图：行更紧凑一点，一屏能多放两行，翻起来更跟手 */
-  --fx-row-h: clamp(48px, 10.5vw, 56px);   /* HIG: 触控区 >= 44pt */
-  --fx-row-pad: clamp(5px, 1.4vw, 8px);
-  --fx-icon: clamp(34px, 8.4vw, 40px);
-  --fx-icon-svg: clamp(17px, 4.3vw, 21px);
-  --fx-name-fs: clamp(15px, 4vw, 17px);     /* HIG: 正文 17pt */
-  --fx-meta-fs: clamp(11px, 2.9vw, 12.5px); /* HIG: 最小 11pt */
+  /* MT 观感：字号偏小、行更紧凑，一屏能多看几行 */
+  --fx-row-h: clamp(44px, 9.6vw, 50px);
+  --fx-row-pad: clamp(4px, 1.2vw, 6px);
+  --fx-icon: clamp(26px, 6.4vw, 30px);
+  --fx-icon-svg: clamp(15px, 3.7vw, 18px);
+  --fx-name-fs: clamp(13.5px, 3.5vw, 14.5px);
+  --fx-meta-fs: clamp(10.5px, 2.6vw, 11.5px);
 }
 .fx-row { min-height: var(--fx-row-h); padding: var(--fx-row-pad) clamp(10px, 3vw, 16px); }
 .fx-row-icon { width: var(--fx-icon); height: var(--fx-icon); }
@@ -1614,13 +1616,13 @@ body.fm-files .topbar { display: none; }
 
 /* 平板：双栏更宽，一屏能放下更多，字号再涨一点但别太大 */
 @media (min-width: 600px) {
-  #page-files { --fx-name-fs: 18px; --fx-meta-fs: 13.5px; --fx-icon: 52px; }
+  #page-files { --fx-name-fs: 15.5px; --fx-meta-fs: 12px; --fx-icon: 32px; }
   .fx-tb-path { font-size: 19px; }
   .fx-tb-sub { font-size: 13px; }
 }
 /* 超窄屏（小屏手机）：优先保证名字能看清，元信息允许更省空间 */
 @media (max-width: 360px) {
-  #page-files { --fx-name-fs: 14.5px; --fx-meta-fs: 11px; --fx-icon: 36px; }
+  #page-files { --fx-name-fs: 13px; --fx-meta-fs: 10.5px; --fx-icon: 26px; }
 }
 
 /* 文件管理页要占满整个宽度：外面 .content 的左右内边距会让它两边各缩进去一截，
@@ -7222,11 +7224,10 @@ function fxTouchEnd() {
       clearTimeout(fxSuppressTimer);
       fxSuppressTimer = setTimeout(() => { FX.suppress = false; }, 350);
     }
-    // 长按选中后弹出操作面板；打标记让随后补发的 contextmenu 跳过，
-    // 否则一次长按会弹两个窗口。
-    if (d.long && FX.sel.size && !FX.draggedFar) {
-      FX.longSheetAt = Date.now();
-      setTimeout(() => fxSelActionSheet(), 60);
+    // 长按只进入选择态（底部操作条会变成「已选 N 项」），
+    // 不再自动弹出「已选 N 项」面板 —— 那个面板你说要删掉。
+    if (d.long && !FX.draggedFar) {
+      FX.longSheetAt = Date.now();   // 仍打标记，吞掉随后补发的 contextmenu
     }
     FX.draggedFar = false;
   }
