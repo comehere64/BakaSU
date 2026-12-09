@@ -691,10 +691,10 @@ body.modal-open { overflow: hidden; }
 
 /* 顶栏：HyperOS 是大标题 + 副标题，去掉按钮的圆形底 */
 .fx-titlebar { padding: 6px 10px; border-bottom: 0; }
-.fx-tb-path { font-size: 18px; font-weight: 600; }
-.fx-tb-sub { font-size: 12.5px; color: var(--text-tertiary); }
-.fx-tb-btn { border-radius: 14px; }
-.fx-tb-btn:active { background: var(--bg-tertiary); }
+.fx-tb-path { font-size: 16px; font-weight: 600; line-height: 1.2; }
+.fx-tb-sub { font-size: 11.5px; line-height: 1.2; }
+.fx-tb-btn { border-radius: 14px; color: #ffffff; }
+.fx-tb-btn:active { background: rgba(255,255,255,0.14); }
 
 /* 底栏：胶囊容器 + 图标均分（HyperOS 底部操作条） */
 /* 底栏：悬浮 + 液态玻璃
@@ -755,7 +755,7 @@ body.modal-open { overflow: hidden; }
 /* 行：miuix 的分割线更淡，最后一行不留线 */
 .fx-row:last-child { border-bottom: 0; }
 /* 顶栏与底栏：跟随 surface，去掉硬边框感 */
-.fx-titlebar { border-bottom: 1px solid var(--divider); }
+.fx-titlebar { border-bottom: 0; }
 /* 面板/弹窗圆角对齐 miuix */
 .fx-sheet { border-radius: var(--miuix-radius-card); }
 .fx-dlg { border-radius: var(--miuix-radius-card); }
@@ -806,10 +806,13 @@ body.modal-open { overflow: hidden; }
 .fx-pane-pull.ready .fx-pull-dot { border-color: var(--fx-accent); border-top-color: transparent; }
 .fx-pane-pull.spin .fx-pull-dot { animation: fxSpin 0.7s linear infinite; }
 @keyframes fxSpin { to { transform: rotate(360deg); } }
+/* 活动栏顶部标识线
+   顶栏那条「黑底下的白线」由 .fx-titlebar 的 border-bottom 负责；
+   这一条是两栏内部的横向标识，白底上用浅灰才看得见。 */
 .fx-pane.active::before {
   content: '';
   position: absolute; left: 0; right: 0; top: 0; height: 2px;
-  background: var(--fx-accent);
+  background: #d0d0d4;
   z-index: 3; pointer-events: none;
 }
 .fx-pane.arc .fx-pane-list::before {
@@ -875,7 +878,8 @@ body.modal-open { overflow: hidden; }
 .fx-apps-list::-webkit-scrollbar-track { background: transparent; }
 .fx-row.pickable .fx-row-name { color: var(--fx-accent); }
 .fx-row.fx-up { min-height: 52px; }
-.fx-row.fx-up .fx-row-icon { background: transparent; color: var(--fx-text3); }
+/* 返回上一级：与目录行保持一致（#333333 圆角方块 + 纯白图形） */
+.fx-row.fx-up .fx-row-icon { background: #333333; color: #ffffff; }
 /* 图标块：背景走主题变量（原来硬编码 #2f2f32，深色下和卡片底色
    层次对不上，看起来像一块突兀的白/灰方块）。 */
 /* 图标：深灰黑圆角方块底板，内嵌图形（目录为纯白） */
@@ -1574,11 +1578,16 @@ body.modal-open { overflow: hidden; }
 /* ---------- MT 形态的顶栏（在文件管理页面内） ---------- */
 .fx-titlebar {
   display: flex; align-items: center; gap: 2px;
-  padding: 4px 4px;
-  background: var(--fx-fm-bg);
-  border-bottom: 1px solid var(--fx-fm-line);
+  padding: 2px 4px;                      /* 更矮 */
+  background: #000000;                   /* 黑底 */
+  border-bottom: 1px solid #ffffff;      /* 下面一条白线 */
   flex: 0 0 auto;
 }
+/* 黑底上的文字与图标改白 */
+.fx-titlebar .fx-tb-path { color: #ffffff; }
+.fx-titlebar .fx-tb-sub { color: rgba(255,255,255,0.72); }
+.fx-titlebar .fx-tb-btn { color: #ffffff; }
+.fx-titlebar .fx-tb-btn:active { background: rgba(255,255,255,0.16); }
 .fx-tb-btn {
   flex: 0 0 auto; width: 44px; height: 44px;
   display: inline-flex; align-items: center; justify-content: center;
@@ -2024,8 +2033,8 @@ html { -webkit-text-size-adjust: 100%; }
 .fx-row-name { font-size: 16px; font-weight: 500; }
 .fx-row-meta { font-size: 12.5px; margin-top: 3px; }
 /* 顶栏大标题 */
-.fx-titlebar { padding: 8px 12px; }
-.fx-tb-path { font-size: 18px; font-weight: 600; }
+.fx-titlebar { padding: 2px 4px; }
+.fx-tb-path { font-size: 17px; font-weight: 600; color: #ffffff; }
 .fx-tb-sub { font-size: 12.5px; }
 /* 底栏胶囊 */
 
@@ -5856,7 +5865,7 @@ function paneHTML(p, o) {
   // 返回上一级：MT 里是第一行「..」
   if (p.path && p.path !== '/') {
     rows.push(`<div class="fx-row fx-up" data-i="-1">`
-      + `<div class="fx-row-icon">${icon('up', 22)}</div>`
+      + `<div class="fx-row-icon">${icon('folderSolid', 22)}</div>`
       + `<div class="fx-row-body"><div class="fx-row-name">..</div></div>`
       + `</div>`);
   }
@@ -6990,7 +6999,9 @@ function fxScriptSheet(entry, paneIndex) {
   const path = entry.path;
   const name = entry.name || path.split('/').pop();
   const idx = FX.panes[FX.active].entries.indexOf(entry);
-  const pick = `FX.sel.clear();FX.sel.add(${jsq(path)});FX.active=${'${FX.active}'};`;
+  // 直接拼当前活动栏序号：之前写成 ${'${FX.active}'} 会生成字面量
+  // "${FX.active}"，onclick 执行时报 Unexpected token。
+  const pick = `FX.sel.clear();FX.sel.add(${jsq(path)});FX.active=${FX.active};`;
   const items = [
     { icon: 'text', label: '编辑', onclick: `fxSheetClose();fxEditFile(${jsq(path)})` },
     { icon: 'eye', label: '只读查看', onclick: `fxSheetClose();fxViewFile(${jsq(path)})` },
