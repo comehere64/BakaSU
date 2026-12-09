@@ -1998,6 +1998,48 @@ html { -webkit-text-size-adjust: 100%; }
   color: var(--accent-text);
   flex: 0 0 auto;
 }
+
+/* ============================================================
+   HyperOS 尺寸终稿（放在样式表最后，覆盖前面的零散规则）
+   只调整尺寸/圆角/行高，不改结构，避免与他人规则打架
+   ============================================================ */
+:root {
+  --miuix-radius-card: 20px;   /* 卡片 */
+  --miuix-radius-ctl: 14px;    /* 控件 */
+  --miuix-radius-sm: 12px;     /* 小元素 */
+  --row-h: 56px;               /* 列表行高 */
+}
+/* 行：更高、图标带底色块 */
+.fx-row { min-height: var(--row-h); padding: 10px 14px; }
+.fx-row-icon {
+  width: 38px; height: 38px; border-radius: var(--miuix-radius-sm);
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-tertiary);
+}
+.fx-row-name { font-size: 16px; font-weight: 500; }
+.fx-row-meta { font-size: 12.5px; margin-top: 3px; }
+/* 顶栏大标题 */
+.fx-titlebar { padding: 8px 12px; }
+.fx-tb-path { font-size: 18px; font-weight: 600; }
+.fx-tb-sub { font-size: 12.5px; }
+/* 底栏胶囊 */
+.fx-bar {
+  margin: 6px 10px 10px;
+  border-radius: var(--miuix-radius-card);
+  min-height: 56px; padding: 4px 6px;
+}
+/* 面板与弹窗 */
+.fx-sheet { border-radius: var(--miuix-radius-card); padding: 6px 0; }
+.fx-sheet-item { min-height: 52px; padding: 0 16px; }
+.fx-dlg, .fm-modal-card { border-radius: var(--miuix-radius-card); }
+.fx-dlg-btn { border-radius: var(--miuix-radius-ctl); min-height: 40px; }
+/* 控件统一圆角 + 按下反馈 */
+.icon-btn, .module-btn, .batch-bar button, .fx-dlg-input, .fx-st-input, #fxTermInput {
+  border-radius: var(--miuix-radius-ctl);
+}
+/* 图标视图 */
+.fx-cell { border-radius: var(--miuix-radius-card); }
+
 </style>
 </head>
 <body>
@@ -6255,6 +6297,7 @@ const FX = {
   pick: null,                     // 选文件模式：{ filter:RegExp, onPick(n) }
   drag: null,                     // 长按拖选
   anchor: null,                   // 长按起始行
+  longSheetAt: 0,                 // 长按已弹面板时间戳（吞掉补发的 contextmenu）
   seq: [0, 0],                    // 每次加载自增，用来丢弃过期响应
   showHidden: false,              // MT 的「显示隐藏文件」
   filter: '',                     // MT 的「过滤」：只看某一类文件
@@ -6818,6 +6861,11 @@ function fxBindGestures() {
     if (!row) return;
     const entry = fxRowEntry(i, row);
     if (!entry) return;
+    // 长按已经弹过面板，这次 contextmenu 是同一手势补发，吞掉
+    if (FX.longSheetAt && Date.now() - FX.longSheetAt < 800) {
+      FX.longSheetAt = 0;
+      return;
+    }
     FX.active = i;
     if (!FX.sel.has(entry.path)) { FX.sel.clear(); FX.sel.add(entry.path); fxSyncSelDom(); fxRenderChrome(); }
     fxItemSheet(entry, i);
@@ -7173,8 +7221,12 @@ function fxTouchEnd() {
       clearTimeout(fxSuppressTimer);
       fxSuppressTimer = setTimeout(() => { FX.suppress = false; }, 350);
     }
-    // MT 的做法：长按选中后直接把操作面板推上来
-    if (d.long && FX.sel.size && !FX.draggedFar) setTimeout(() => fxSelActionSheet(), 60);
+    // 长按选中后弹出操作面板；打标记让随后补发的 contextmenu 跳过，
+    // 否则一次长按会弹两个窗口。
+    if (d.long && FX.sel.size && !FX.draggedFar) {
+      FX.longSheetAt = Date.now();
+      setTimeout(() => fxSelActionSheet(), 60);
+    }
     FX.draggedFar = false;
   }
   FX.drag = null;
