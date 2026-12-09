@@ -746,7 +746,7 @@ body.modal-open { overflow: hidden; }
 /* 两栏各做成一张卡片，中间留缝 */
 [data-theme="dark"] .fx-pane { box-shadow: none; }
 /* 右栏不再需要分隔线（卡片已经有边界） */
-.fx-pane.fx-pane-right { border-left: 0; }   /* 两栏之间不画竖线 */
+.fx-pane.fx-pane-right { border-left: 1px solid var(--divider); }   /* 两栏之间一条细竖线 */
 /* 行：miuix 的分割线更淡，最后一行不留线 */
 .fx-row:last-child { border-bottom: 0; }
 /* 顶栏与底栏：跟随 surface，去掉硬边框感 */
@@ -773,7 +773,7 @@ body.modal-open { overflow: hidden; }
   position: relative;
 }
 /* 左右两栏之间一条分隔线（MT 就是一条细线）。用类而不是相邻选择器，稳定些 */
-.fx-pane.fx-pane-right { border-left: 0; }
+.fx-pane.fx-pane-right { border-left: 1px solid var(--fx-fm-line); }
 /* 活动栏用顶部一条高亮，而不是整圈边框，免得左右栏宽度跳变 */
 
 /* ===== 双栏各自的下拉刷新 =====
@@ -884,9 +884,13 @@ body.modal-open { overflow: hidden; }
 }
 .fx-row-icon svg { width: var(--fx-icon-svg, 19px); height: var(--fx-icon-svg, 19px); }
 /* 目录图标：MT 那种纯白实心文件夹（深色主题下白，浅色主题下黑） */
-.fx-row.dir .fx-row-icon { color: var(--text-primary); }
-/* 图标块本身不要底色，否则白图标压在灰块上还是不像 MT */
-.fx-row.dir .fx-row-icon { background: transparent; }
+/* 目录图标：任何主题下都是纯白实心（MT 图2 就是白实心文件夹）
+   注意：同时要覆盖 882 行通用图标块的半透明底色，否则白图标压在灰块上不像 MT */
+.fx-row.dir .fx-row-icon {
+  color: #ffffff;
+  background: transparent;
+  border-radius: 0;
+}
 .fx-row-main { flex: 1 1 auto; min-width: 0; }
 .fx-row-name {
   /* MT 的名字是整行宽度，长名字只在末尾省略，不会缩成 "An..." */
@@ -1602,12 +1606,13 @@ body.fm-files .topbar { display: none; }
 #page-files {
   /* 尺寸对齐截图：行更紧凑一点，一屏能多放两行，翻起来更跟手 */
   /* MT 观感：字号偏小、行更紧凑，一屏能多看几行 */
-  --fx-row-h: clamp(38px, 8.4vw, 43px);      /* 目录行更紧凑 */
-  --fx-row-pad: clamp(2px, 0.8vw, 4px);      /* 上下留白更小 */
-  --fx-icon: clamp(24px, 5.8vw, 28px);
-  --fx-icon-svg: clamp(14px, 3.4vw, 17px);
-  --fx-name-fs: clamp(12.5px, 3.3vw, 13.5px); /* 字号再小一档 */
-  --fx-meta-fs: clamp(10px, 2.4vw, 11px);
+  --fx-row-h: clamp(40px, 8.8vw, 46px);       /* 行高略抬，给图标留呼吸 */
+  --fx-row-pad: clamp(3px, 1vw, 5px);
+  /* 图标与文字比例：图标略大于字（MT 就是图标比字大一点点） */
+  --fx-icon: 22px;                             /* 图标块 */
+  --fx-icon-svg: 22px;                         /* 图标本体，与块同大 */
+  --fx-name-fs: 15px;                          /* 名字 15px（图标略大于字，比例自然） */
+  --fx-meta-fs: 11.5px;                        /* 说明 11.5px */
 }
 .fx-row { min-height: var(--fx-row-h); padding: var(--fx-row-pad) clamp(10px, 3vw, 16px); }
 .fx-row-icon { width: var(--fx-icon); height: var(--fx-icon); }
@@ -1617,13 +1622,13 @@ body.fm-files .topbar { display: none; }
 
 /* 平板：双栏更宽，一屏能放下更多，字号再涨一点但别太大 */
 @media (min-width: 600px) {
-  #page-files { --fx-name-fs: 14.5px; --fx-meta-fs: 11.5px; --fx-icon: 30px; }
+  #page-files { --fx-name-fs: 16px; --fx-meta-fs: 12.5px; --fx-icon: 24px; --fx-icon-svg: 24px; }
   .fx-tb-path { font-size: 19px; }
   .fx-tb-sub { font-size: 13px; }
 }
 /* 超窄屏（小屏手机）：优先保证名字能看清，元信息允许更省空间 */
 @media (max-width: 360px) {
-  #page-files { --fx-name-fs: 12.5px; --fx-meta-fs: 10px; --fx-icon: 24px; }
+  #page-files { --fx-name-fs: 14px; --fx-meta-fs: 11px; --fx-icon: 20px; --fx-icon-svg: 20px; }
 }
 
 /* 文件管理页要占满整个宽度：外面 .content 的左右内边距会让它两边各缩进去一截，
