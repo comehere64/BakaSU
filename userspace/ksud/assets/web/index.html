@@ -713,18 +713,59 @@ body.modal-open { overflow: hidden; }
 .fx-tb-btn:active { background: var(--bg-tertiary); }
 
 /* 底栏：胶囊容器 + 图标均分（HyperOS 底部操作条） */
+/* 底栏：悬浮 + 液态玻璃
+   用 position:absolute 脱离 flex 布局，列表因此能一直延伸到底部；
+   同时给列表留出底部安全内边距，避免最后一行被玻璃条盖住。 */
 .fx-bar {
-  margin: 6px 10px 10px;
-  border-radius: var(--miuix-radius-card);
-  background: var(--bg-secondary);
-  border-top: 0;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  position: absolute;
+  left: 10px; right: 10px;
+  bottom: calc(8px + var(--safe-bottom));
+  z-index: 30;
+
   min-height: 56px;
   padding: 4px 6px;
+  border-radius: 22px;
+
+  /* 液态玻璃：半透明底 + 强模糊 + 高光描边 + 内外阴影 */
+  background: color-mix(in srgb, var(--bg-secondary) 62%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 0.5px solid color-mix(in srgb, var(--text-primary) 14%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 45%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, #000000 6%, transparent),
+    0 8px 28px rgba(0,0,0,0.18),
+    0 2px 6px rgba(0,0,0,0.10);
+  overflow: hidden;
+  isolation: isolate;
 }
-[data-theme="dark"] .fx-bar { background: #1b1b1b; box-shadow: none; }
-.fx-bar-btn { border-radius: 14px; }
-.fx-bar-btn:active { background: var(--bg-tertiary); }
+/* 顶部一层高光，做出玻璃的"厚度感" */
+.fx-bar::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, #ffffff 22%, transparent) 0%,
+    transparent 42%,
+    transparent 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+.fx-bar > * { position: relative; z-index: 1; }
+[data-theme="dark"] .fx-bar {
+  background: color-mix(in srgb, #2a2a2c 55%, transparent);
+  border-color: color-mix(in srgb, #ffffff 16%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 16%, transparent),
+    inset 0 -1px 0 rgba(0,0,0,0.35),
+    0 8px 28px rgba(0,0,0,0.45);
+}
+.fx-bar-btn { border-radius: 16px; }
+.fx-bar-btn:active { background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
+
+/* 两栏一直延伸到底栏下方：给列表底部留出玻璃条的空间，内容不被遮 */
+.fx-panes { padding-bottom: calc(72px + var(--safe-bottom)); }
+.fx-term ~ .fx-bar, .fx-apps ~ .fx-bar { display: none; }
 
 /* 面板：HyperOS 的圆角 + 间距 */
 .fx-sheet { border-radius: var(--miuix-radius-card); padding: 6px 0; }
@@ -751,7 +792,6 @@ body.modal-open { overflow: hidden; }
 .fx-row:last-child { border-bottom: 0; }
 /* 顶栏与底栏：跟随 surface，去掉硬边框感 */
 .fx-titlebar { border-bottom: 1px solid var(--divider); }
-.fx-bar { border-top: 1px solid var(--divider); }
 /* 面板/弹窗圆角对齐 miuix */
 .fx-sheet { border-radius: var(--miuix-radius-card); }
 .fx-dlg { border-radius: var(--miuix-radius-card); }
@@ -953,14 +993,9 @@ body.modal-open { overflow: hidden; }
    又塞了一个 <div class="fx-bar">，于是外层 space-between 只有一个子元素、
    内层再按内容宽度 space-between，五个按钮就全挤成一堆了）。 */
 .fx-bar {
-  flex: 0 0 auto;
+  /* 位置/玻璃质感由后面的悬浮底栏规则提供，这里只留排布 */
   display: flex; align-items: center;
-  /* MT 的五个按钮是均匀铺开的，不是挤在中间 */
   justify-content: space-between;
-  background: var(--fx-fm-bg);
-  border-top: 1px solid var(--fx-fm-line);
-  min-height: 52px;
-  padding: 3px 6px calc(3px + var(--safe-bottom));
   gap: 2px;
 }
 .fx-bar-btn {
@@ -2028,11 +2063,7 @@ html { -webkit-text-size-adjust: 100%; }
 .fx-tb-path { font-size: 18px; font-weight: 600; }
 .fx-tb-sub { font-size: 12.5px; }
 /* 底栏胶囊 */
-.fx-bar {
-  margin: 6px 10px 10px;
-  border-radius: var(--miuix-radius-card);
-  min-height: 56px; padding: 4px 6px;
-}
+
 /* 面板与弹窗 */
 .fx-sheet { border-radius: var(--miuix-radius-card); padding: 6px 0; }
 .fx-sheet-item { min-height: 52px; padding: 0 16px; }
