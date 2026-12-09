@@ -1107,17 +1107,35 @@ pub fn checksums(path: &str) -> Result<Checksums> {
                 .unwrap_or(&file)
                 .to_string_lossy()
                 .to_string();
+            // 相对路径先计入（这样即使内容读不了，结构信息仍在）
             feed(rel.as_bytes());
             feed(&[0u8]);
-            let mut f = std::fs::File::open(&file)
-                .with_context(|| format!("打开 {} 失败", file.display()))?;
-            loop {
-                let n = f.read(&mut buf)?;
-                if n == 0 {
-                    break;
+            // 打不开的文件（权限/SELinux/已被删除）不能让整次校验失败：
+            // 目录里只要有 root:0600 的文件，原来这里直接 ? 返回，
+            // 前端只能看到「失败」，表现为「文件夹校验不能用」。
+            let mut f = match std::fs::File::open(&file) {
+                Ok(f) => f,
+                Err(e) => {
+                    log::warn!("checksums: skip {}: {e}", file.display());
+                    feed(b"<unreadable>");
+                    files += 1;
+                    continue;
                 }
-                total += n as u64;
-                feed(&buf[..n]);
+            };
+            loop {
+                match f.read(&mut buf) {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        total += n as u64;
+                        feed(&buf[..n]);
+                    }
+                    Err(e) => {
+                        // 读到一半出错：标记后跳过，不让整次失败
+                        log::warn!("checksums: read {} failed: {e}", file.display());
+                        feed(b"<read-error>");
+                        break;
+                    }
+                }
             }
             files += 1;
         }

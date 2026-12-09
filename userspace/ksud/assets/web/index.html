@@ -702,7 +702,6 @@ body.modal-open { overflow: hidden; }
 [data-theme="dark"] .fx-pane { background: #1b1b1b; }
 
 /* 行：HyperOS 的行更高、左右留白更多，图标带底色圆角块 */
-.fx-row { min-height: 56px; padding: 10px 14px; gap: 12px; }
 .fx-row-name { font-size: 16px; font-weight: 500; }
 .fx-row-meta { font-size: 12.5px; color: var(--text-tertiary); margin-top: 3px; }
 
@@ -747,9 +746,9 @@ body.modal-open { overflow: hidden; }
 /* 两栏各做成一张卡片，中间留缝 */
 [data-theme="dark"] .fx-pane { box-shadow: none; }
 /* 右栏不再需要分隔线（卡片已经有边界） */
-.fx-pane.fx-pane-right { border-left: 1px solid var(--divider); }
+.fx-pane.fx-pane-right { border-left: 0; }   /* 两栏之间不画竖线 */
 /* 行：miuix 的分割线更淡，最后一行不留线 */
-.fx-row { border-bottom: 1px solid var(--divider); }
+.fx-row { border-bottom: 0; }   /* 行之间不画线（MT 是紧凑无分隔） */
 .fx-row:last-child { border-bottom: 0; }
 /* 顶栏与底栏：跟随 surface，去掉硬边框感 */
 .fx-titlebar { border-bottom: 1px solid var(--divider); }
@@ -775,7 +774,7 @@ body.modal-open { overflow: hidden; }
   position: relative;
 }
 /* 左右两栏之间一条分隔线（MT 就是一条细线）。用类而不是相邻选择器，稳定些 */
-.fx-pane.fx-pane-right { border-left: 1px solid var(--fx-fm-line); }
+.fx-pane.fx-pane-right { border-left: 0; }
 /* 活动栏用顶部一条高亮，而不是整圈边框，免得左右栏宽度跳变 */
 
 /* ===== 双栏各自的下拉刷新 =====
@@ -881,11 +880,11 @@ body.modal-open { overflow: hidden; }
   width: var(--fx-icon, 34px); height: var(--fx-icon, 34px);
   display: flex; align-items: center; justify-content: center;
   color: var(--text-secondary);
-  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
   border-radius: var(--miuix-radius-sm, 10px);
 }
 .fx-row-icon svg { width: var(--fx-icon-svg, 19px); height: var(--fx-icon-svg, 19px); }
-.fx-row.dir .fx-row-icon { color: #f0c040; }
+.fx-row.dir .fx-row-icon { color: var(--text-primary); }   /* 实心白色/黑色，跟主题走，不再黄框 */
 .fx-row-main { flex: 1 1 auto; min-width: 0; }
 .fx-row-name {
   /* MT 的名字是整行宽度，长名字只在末尾省略，不会缩成 "An..." */
@@ -918,7 +917,7 @@ body.modal-open { overflow: hidden; }
 .fx-cell.sel { background: var(--fx-sel); }
 .fx-cell-icon { color: var(--fx-accent); display: flex; }
 .fx-cell.dir .fx-cell-icon { color: #e0a80a; }
-[data-theme="dark"] .fx-cell.dir .fx-cell-icon { color: #f0c040; }
+[data-theme="dark"] .fx-cell.dir .fx-cell-icon { color: var(--text-primary); }
 .fx-cell-name {
   font-size: 11px; line-height: 1.3; text-align: center;
   color: var(--fx-text);
@@ -1601,12 +1600,12 @@ body.fm-files .topbar { display: none; }
 #page-files {
   /* 尺寸对齐截图：行更紧凑一点，一屏能多放两行，翻起来更跟手 */
   /* MT 观感：字号偏小、行更紧凑，一屏能多看几行 */
-  --fx-row-h: clamp(44px, 9.6vw, 50px);
-  --fx-row-pad: clamp(4px, 1.2vw, 6px);
-  --fx-icon: clamp(26px, 6.4vw, 30px);
-  --fx-icon-svg: clamp(15px, 3.7vw, 18px);
-  --fx-name-fs: clamp(13.5px, 3.5vw, 14.5px);
-  --fx-meta-fs: clamp(10.5px, 2.6vw, 11.5px);
+  --fx-row-h: clamp(38px, 8.4vw, 43px);      /* 目录行更紧凑 */
+  --fx-row-pad: clamp(2px, 0.8vw, 4px);      /* 上下留白更小 */
+  --fx-icon: clamp(24px, 5.8vw, 28px);
+  --fx-icon-svg: clamp(14px, 3.4vw, 17px);
+  --fx-name-fs: clamp(12.5px, 3.3vw, 13.5px); /* 字号再小一档 */
+  --fx-meta-fs: clamp(10px, 2.4vw, 11px);
 }
 .fx-row { min-height: var(--fx-row-h); padding: var(--fx-row-pad) clamp(10px, 3vw, 16px); }
 .fx-row-icon { width: var(--fx-icon); height: var(--fx-icon); }
@@ -1616,13 +1615,13 @@ body.fm-files .topbar { display: none; }
 
 /* 平板：双栏更宽，一屏能放下更多，字号再涨一点但别太大 */
 @media (min-width: 600px) {
-  #page-files { --fx-name-fs: 15.5px; --fx-meta-fs: 12px; --fx-icon: 32px; }
+  #page-files { --fx-name-fs: 14.5px; --fx-meta-fs: 11.5px; --fx-icon: 30px; }
   .fx-tb-path { font-size: 19px; }
   .fx-tb-sub { font-size: 13px; }
 }
 /* 超窄屏（小屏手机）：优先保证名字能看清，元信息允许更省空间 */
 @media (max-width: 360px) {
-  #page-files { --fx-name-fs: 13px; --fx-meta-fs: 10.5px; --fx-icon: 26px; }
+  #page-files { --fx-name-fs: 12.5px; --fx-meta-fs: 10px; --fx-icon: 24px; }
 }
 
 /* 文件管理页要占满整个宽度：外面 .content 的左右内边距会让它两边各缩进去一截，
@@ -2009,7 +2008,6 @@ html { -webkit-text-size-adjust: 100%; }
   --row-h: 56px;               /* 列表行高 */
 }
 /* 行：更高、图标带底色块 */
-.fx-row { min-height: var(--row-h); padding: 10px 14px; }
 /* 图标容器：尺寸交给 --fx-icon 令牌（响应式），这里只管外观 */
 .fx-row-icon {
   border-radius: var(--miuix-radius-sm);
@@ -5592,6 +5590,8 @@ const ICONS = {
   storage: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><circle cx="7" cy="7.5" r="1"/><circle cx="7" cy="16.5" r="1"/>',
   users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  // 实心文件夹：目录行用它（fill 由 rowHTML 里的 fx-solid 类控制）
+  folderSolid: '<path fill="currentColor" stroke="none" d="M2.6 6.8A2.4 2.4 0 0 1 5 4.4h4.3l2.2 2.2H19a2.4 2.4 0 0 1 2.4 2.4v8.6A2.4 2.4 0 0 1 19 20H5a2.4 2.4 0 0 1-2.4-2.4z"/>',
   file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><polyline points="21 15 16 10 5 20"/>',
   video: '<rect x="2" y="5" width="14" height="14" rx="2"/><polyline points="22 8 16 12 22 16 22 8"/>',
@@ -5823,7 +5823,7 @@ function rowHTML(e, o) {
   if (time) metaBits.push(time);
 
   return `<div class="fx-row${sel}${pick}${dir}"${idx}>`
-    + `<div class="fx-row-icon">${icon(kind, 22)}</div>`
+    + `<div class="fx-row-icon">${icon(e.is_dir ? 'folderSolid' : kind, 22)}</div>`
     + `<div class="fx-row-body">`
     + `<div class="fx-row-name">${esc(e.name)}${target}</div>`
     + (metaBits.length ? `<div class="fx-row-meta">${esc(metaBits.join('  '))}</div>` : '')
