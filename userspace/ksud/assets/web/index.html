@@ -686,8 +686,8 @@ body.modal-open { overflow: hidden; }
 }
 
 /* 行：HyperOS 的行更高、左右留白更多，图标带底色圆角块 */
-.fx-row-name { font-size: 16px; font-weight: 500; }
-.fx-row-meta { font-size: 12.5px; color: var(--text-tertiary); margin-top: 3px; }
+.fx-row-name { font-size: var(--fx-name-fs, 13.5px); font-weight: 500; }
+.fx-row-meta { font-size: var(--fx-meta-fs, 10.5px); color: var(--fx-text3); margin-top: 1px; opacity: 0.78; }
 
 /* 顶栏：HyperOS 是大标题 + 副标题，去掉按钮的圆形底 */
 .fx-titlebar { padding: 6px 10px; border-bottom: 0; }
@@ -906,12 +906,17 @@ body.modal-open { overflow: hidden; }
   /* MT 的名字是整行宽度，长名字只在末尾省略，不会缩成 "An..." */
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--fx-text);
-  font-size: 16px; line-height: 1.25;
+  font-size: var(--fx-name-fs, 13.5px); line-height: 1.25;
 }
 .fx-link { color: var(--fx-text3); font-size: 12px; }
+/* 时间戳/大小：缩小字号 + 弱化（更淡的颜色、常规字重） */
 .fx-row-meta {
-  margin-top: 2px;
-  font-size: 12.5px; line-height: 1.3; color: var(--fx-text3);
+  margin-top: 1px;
+  font-size: var(--fx-meta-fs, 10.5px);
+  line-height: 1.25;
+  color: var(--fx-text3);
+  opacity: 0.78;                    /* 再弱化一档，不抢文件名 */
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -1621,8 +1626,8 @@ body.fm-files .topbar { display: none; }
   /* 图标与文字比例：图标略大于字（MT 就是图标比字大一点点） */
   --fx-icon: 22px;                             /* 图标块 */
   --fx-icon-svg: 22px;                         /* 图标本体，与块同大 */
-  --fx-name-fs: 15px;                          /* 名字 15px（图标略大于字，比例自然） */
-  --fx-meta-fs: 11.5px;                        /* 说明 11.5px */
+  --fx-name-fs: 13.5px;                        /* 名字再小一档 */
+  --fx-meta-fs: 10.5px;                        /* 时间戳/大小 更小 */
 }
 .fx-row { min-height: var(--fx-row-h); padding: var(--fx-row-pad) clamp(10px, 3vw, 16px); }
 .fx-row-icon { width: var(--fx-icon); height: var(--fx-icon); }
@@ -1632,13 +1637,13 @@ body.fm-files .topbar { display: none; }
 
 /* 平板：双栏更宽，一屏能放下更多，字号再涨一点但别太大 */
 @media (min-width: 600px) {
-  #page-files { --fx-name-fs: 16px; --fx-meta-fs: 12.5px; --fx-icon: 24px; --fx-icon-svg: 24px; }
+  #page-files { --fx-name-fs: 14.5px; --fx-meta-fs: 11.5px; --fx-icon: 24px; --fx-icon-svg: 24px; }
   .fx-tb-path { font-size: 19px; }
   .fx-tb-sub { font-size: 13px; }
 }
 /* 超窄屏（小屏手机）：优先保证名字能看清，元信息允许更省空间 */
 @media (max-width: 360px) {
-  #page-files { --fx-name-fs: 14px; --fx-meta-fs: 11px; --fx-icon: 20px; --fx-icon-svg: 20px; }
+  #page-files { --fx-name-fs: 13px; --fx-meta-fs: 10px; --fx-icon: 20px; --fx-icon-svg: 20px; }
 }
 
 /* 文件管理页要占满整个宽度：外面 .content 的左右内边距会让它两边各缩进去一截，
@@ -2030,8 +2035,8 @@ html { -webkit-text-size-adjust: 100%; }
   border-radius: var(--miuix-radius-sm);
   display: flex; align-items: center; justify-content: center;
 }
-.fx-row-name { font-size: 16px; font-weight: 500; }
-.fx-row-meta { font-size: 12.5px; margin-top: 3px; }
+.fx-row-name { font-size: var(--fx-name-fs, 13.5px); font-weight: 500; }
+.fx-row-meta { font-size: var(--fx-meta-fs, 10.5px); margin-top: 1px; opacity: 0.78; }
 /* 顶栏大标题 */
 .fx-titlebar { padding: 2px 4px; }
 .fx-tb-path { font-size: 17px; font-weight: 600; color: #ffffff; }
