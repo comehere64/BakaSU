@@ -1439,8 +1439,11 @@ body.modal-open { overflow: hidden; }
 .fx-term-out .t-m   { color: #c07bf0; }
 .fx-term-out .t-c   { color: #2fd0d0; }
 .fx-term-out .t-w   { color: #f2f2f5; }
-.fx-term-out .t-dim { color: #8a8a8e; }
+.fx-term-out .t-dim { color: #8a8a8e; }   /* 兼容旧类名 */
+.fx-term-out .t-fg-dim { color: #8a8a8e; }  /* 前景暗色（SGR 30/90） */
+.fx-term-out .t-faint { opacity: 0.62; }    /* 亮度 2（SGR 2） */
 .fx-term-out .t-bold { font-weight: 700; }
+.fx-term-out .t-italic { font-style: italic; }  /* SGR 3 */
 .fx-term-out .a-b{color:#ff6b6b}.fx-term-out .a-g{color:#4ade80}
 .fx-term-out .a-y{color:#fbbf24}.fx-term-out .a-bl{color:#60a5fa}
 .fx-term-out .a-m{color:#c084fc}.fx-term-out .a-c{color:#22d3ee}
@@ -8651,16 +8654,55 @@ function fxEdPosNav(dir) {
 }
 
 /* ---------- 打开 / 关闭 ---------- */
+/** 用户明确要求「仍按文本打开」：绕过后端二进制检测，前端尽力解码。 */
+async function fxForceTextOpen(path) {
+  let text = '';
+  try {
+    const res = await fetch(API_BASE + '/api/fs/raw?path=' + encodeURIComponent(path));
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const buf = new Uint8Array(await res.arrayBuffer());
+    try {
+      text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+    } catch (e) {
+      text = Array.from(buf).map(b => String.fromCharCode(b)).join('');
+    }
+  } catch (e) {
+    fxToast('仍然无法读取：' + (e.message || e));
+    return;
+  }
+  // 复用编辑器，但走「已知内容」通道
+  await fxEditorOpen(path, false, { preloadText: text, label: String(path).split('/').pop() });
+}
+
 async function fxEditorOpen(path, readonly, opt) {
   opt = opt || {};
   let text = '';
-  try {
+  if (typeof opt.preloadText === 'string') {
+    text = opt.preloadText;   // 已由调用方解码好（如「仍按文本打开」）
+  } else try {
     const url = opt.archive
       ? '/api/fs/archive/read?archive=' + encodeURIComponent(opt.archive) + '&entry=' + encodeURIComponent(opt.entry || path)
       : '/api/fs/read?path=' + encodeURIComponent(path);
     const res = await fxApi(url);
     text = typeof res === 'string' ? res : (res && res.content) || '';
-  } catch (e) { fxToast('读取失败：' + e.message); return false; }
+  } catch (e) {
+    // 读取失败就不要打开编辑器外壳了 —— 之前是先 toast 再继续渲染空编辑器，
+    // 结果「读取失败：二进制文件…」的提示和编辑器界面叠在一起，看起来像乱码。
+    const msg = String((e && e.message) || e || '未知错误');
+    const isBinary = /二进制|binary/i.test(msg);
+    const name = String(path).split('/').pop();
+    fxSheetAt(sheetHTML({
+      title: name + '（无法打开）',
+      items: isBinary
+        ? [
+            { icon: 'text', label: '十六进制查看', onclick: `fxSheetClose();fxHexView(${jsq(path)})` },
+            { icon: 'text', label: '仍按文本打开', onclick: `fxSheetClose();fxForceTextOpen(${jsq(path)})` },
+            { icon: 'info', label: '属性', onclick: `fxSheetClose();FX.sel.clear();FX.sel.add(${jsq(path)});fxPropsSelected()` },
+          ]
+        : [{ icon: 'info', label: '知道了', onclick: 'fxSheetClose()' }],
+    }), document.getElementById('page-files'));
+    return false;
+  }
   const el = fxEnsureEditor();
   FX_ED = { path: path, readonly: !!readonly, archive: opt.archive || '', entry: opt.entry || '', label: opt.label || '',
     eol: text.indexOf('\r\n') >= 0 ? 'CRLF' : 'LF', mode: '', smooth: false, completion: false,
@@ -9038,7 +9080,7 @@ async function fxInstallPaths(paths) {
 
 // ===== 终端（MT 的「打开终端」） =====
 
-const FX_TERM = { id: 0, timer: null, pty: false };
+const FX_TERM = { id: 0, timer: null, pty: false, hist: [], hpos: -1, draft: '' };
 
 /** 打开终端：默认在当前面板的目录里起一个交互式 shell。 */
 async function fxTermOpen(cwd) {
@@ -9055,6 +9097,9 @@ async function fxTermOpen(cwd) {
   } catch (e) { /* 读不到就用 android */ }
   document.getElementById('fxTermTitle').textContent = 'root@' + host + ': ' + shortDir;
   if (out) out.textContent = '';
+  FX_SGR.classes = [];   // 重开终端要清掉上次残留的颜色状态
+  FX_TERM.hpos = -1;
+  FX_TERM.draft = '';
   fxTermPrint('\x1b[2m# 命令以 root 运行，试试 id / ls / pm list packages\x1b[22m\n\n');
   document.getElementById('fxTermInput').value = '';
   await fxTermKill();
@@ -9077,88 +9122,134 @@ async function fxTermOpen(cwd) {
 // 之前我把这段删了换成纯文本，脚本输出（驱动加载器那种）就全白了，还因为
 // 把 \r 直接当换行，进度条那种「回行首覆盖」的写法会刷出一屏重复内容。
 const FX_SGR = { classes: [] };
-const FX_COLOURS = ['t-b', 't-g', 't-y', 't-bl', 't-m', 't-c', 't-w', 't-dim'];
+const FX_COLOURS = ['t-b', 't-g', 't-y', 't-bl', 't-m', 't-c', 't-w', 't-fg-dim'];
+/* 16 色前/背景码 → 类名。写在外层，每次上色不用重建对象。 */
+const FX_FG = {
+  30: 't-fg-dim', 31: 't-b', 32: 't-g', 33: 't-y', 34: 't-bl', 35: 't-m', 36: 't-c', 37: 't-w',
+  90: 't-fg-dim', 91: 't-b', 92: 't-g', 93: 't-y', 94: 't-bl', 95: 't-m', 96: 't-c', 97: 't-w',
+};
 
 function fxSgrApply(param) {
+  // 语义分离：t-dim 只表示「亮度 2」，前景色单独用 t-fg-dim，
+  // 否则 `\e[2m` 和 `\e[30m` 会互相覆盖，颜色一乱。
   const set = new Set(FX_SGR.classes);
-  for (const code of String(param).split(';').map(n => parseInt(n, 10) || 0)) {
+  const clearFg = () => FX_COLOURS.forEach(c => set.delete(c));
+  const codes = String(param || '0').split(';').map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < codes.length; i++) {
+    const code = codes[i];
     if (code === 0) { set.clear(); continue; }
     if (code === 1) { set.add('t-bold'); continue; }
-    if (code === 2) { set.add('t-dim'); continue; }
-    if (code === 22) { set.delete('t-bold'); set.delete('t-dim'); continue; }
-    if (code === 39) { FX_COLOURS.forEach(c => set.delete(c)); continue; }
-    const fg = {
-      30: 't-dim', 31: 't-b', 32: 't-g', 33: 't-y', 34: 't-bl', 35: 't-m', 36: 't-c', 37: 't-w',
-      90: 't-dim', 91: 't-b', 92: 't-g', 93: 't-y', 94: 't-bl', 95: 't-m', 96: 't-c', 97: 't-w',
-    }[code];
-    if (fg) {
-      FX_COLOURS.forEach(c => set.delete(c));
-      set.add(fg);
+    if (code === 2) { set.add('t-faint'); continue; }      // 亮度：淡
+    if (code === 3) { set.add('t-italic'); continue; }     // 斜体
+    if (code === 22) { set.delete('t-bold'); set.delete('t-faint'); continue; }
+    if (code === 23) { set.delete('t-italic'); continue; }
+    if (code === 39) { clearFg(); continue; }
+    // 38 / 48 / 58 是「扩展色」：后面跟 5;n（256 色）或 2;r;g;b（真彩）。
+    // 这几位是颜色参数，不是独立的 SGR，必须整段跳过，否则 5、196 会被
+    // 当成别的码解析，把颜色状态搞乱（以前 `\e[38;5;196m` 会变成无色）。
+    if (code === 38 || code === 48 || code === 58) {
+      const mode = codes[i + 1];
+      i += mode === 5 ? 2 : mode === 2 ? 4 : 1;
+      continue;
     }
+    const fg = FX_FG[code];
+    if (fg) { clearFg(); set.add(fg); }
   }
   FX_SGR.classes = Array.from(set);
 }
 
+/* ANSI 解析用的正则提到模块级：终端刷日志时每次输出都新建一遍正则，开销比
+   insertAdjacentHTML 本身还大。带 g 的用在 replace/split 里，lastIndex 由引擎
+   自己复位，重复用是安全的。 */
+const FX_ANSI_OSC = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
+const FX_ANSI_SGR = /(\x1b\[[0-9;]*m)/;
+const FX_ANSI_CSI = /\x1b\[[0-9;?]*[A-LN-Za-ln-z@]/g;
+const FX_ANSI_CHARSET = /\x1b[()][A-Za-z0-9]/g;
+const FX_ANSI_MISC = /\x1b[=>NODM]/g;
+const FX_ANSI_NOISE = /[\x07\x00]/g;
+const FX_HTML_ESC_RE = /[&<>"']/g;
+const FX_HTML_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+/* 终端输出最多留这么多子节点，超了砍前一半。默认值下大约几千行，
+   手机 DOM 完全扛得住，又不会让长时间会话把内存吃穿。 */
+const FX_TERM_MAX_NODES = 3000;
+
 function fxTermPrint(text) {
   const out = document.getElementById('fxTermOut');
   if (!out || !text) return;
-  let raw = String(text);
-
-  // OSC（设标题、超链接之类）整段丢掉
-  raw = raw.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '');
-  // 剩下的 CSI：以 m 结尾的是颜色，保留下来后面自己解析；其它（光标移动、清屏等）丢掉
-  const parts = raw.split(/(\x1b\[[0-9;]*m)/);
+  const raw = String(text).replace(FX_ANSI_OSC, '');
+  const parts = raw.split(FX_ANSI_SGR);
   let html = '';
   for (const part of parts) {
     if (!part) continue;
-    if (part.startsWith('\x1b[')) { fxSgrApply(part.slice(2, -1)); continue; }
+    if (part.charCodeAt(0) === 27 && part.charAt(1) === '[') { fxSgrApply(part.slice(2, -1)); continue; }
 
     let body = part
-      .replace(/\x1b\[[0-9;?]*[A-LN-Za-ln-z@]/g, '')   // 其它 CSI
-      .replace(/\x1b[()][A-Za-z0-9]/g, '')
-      .replace(/\x1b[=>NODM]/g, '')
-      .replace(/\x07/g, '');                            // 响铃
+      .replace(FX_ANSI_CSI, '')      // 光标移动、清屏等，没法在 DOM 里还原，丢掉
+      .replace(FX_ANSI_CHARSET, '')
+      .replace(FX_ANSI_MISC, '')
+      .replace(FX_ANSI_NOISE, '');
 
     // 关键：\r 表示「回到行首重写这一行」，不是换行。
     // 直接把 \r 换成 \n 会让进度条刷出一屏重复行。这里按行处理：
     // 每一段 \r 分隔的内容，只保留最后一段（等价于覆盖写）。
-    body = body.split('\n').map(line => {
-      if (line.indexOf('\r') < 0) return line;
-      const segs = line.split('\r').filter(s => s.length);
-      return segs.length ? segs[segs.length - 1] : '';
-    }).join('\n');
+    if (body.indexOf('\r') >= 0) {
+      body = body.split('\n').map(line => {
+        if (line.indexOf('\r') < 0) return line;
+        const segs = line.split('\r').filter(s => s.length);
+        return segs.length ? segs[segs.length - 1] : '';
+      }).join('\n');
+    }
 
     if (!body) continue;
-    const cls = FX_SGR.classes.join(' ');
-    const safe = body.replace(/[&<>"']/g,
-      c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    html += cls ? `<span class="${cls}">${safe}</span>` : safe;
+    const safe = body.replace(FX_HTML_ESC_RE, c => FX_HTML_ESC[c]);
+    html += FX_SGR.classes.length
+      ? `<span class="${FX_SGR.classes.join(' ')}">${safe}</span>`
+      : safe;
   }
 
   if (!html) return;
   const atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 48;
   out.insertAdjacentHTML('beforeend', html);
+  // 上限按「子节点数」判，不再读 scrollHeight：读 scrollHeight 每次都会强制
+  // 回流，终端刷日志时这一下比插入本身还贵，而节点数才是内存的真正来源。
+  if (out.childNodes.length > FX_TERM_MAX_NODES) {
+    const drop = FX_TERM_MAX_NODES >> 1;
+    for (let i = 0; i < drop; i++) out.removeChild(out.firstChild);
+  }
   if (atBottom) out.scrollTop = out.scrollHeight;
 }
 
 function fxTermPoll() {
   fxTermStopTimer();
-  FX_TERM.timer = setInterval(async () => {
+  // 用「递归 setTimeout」而不是 setInterval：
+  // 上一次请求没回来就不发下一次，避免网络慢时请求堆叠、输出乱序。
+  let delay = 400;
+  const tick = async () => {
     if (!FX_TERM.id) return;
+    const myId = FX_TERM.id;
     try {
-      const res = await fxApi('/api/shell/output?id=' + FX_TERM.id);
+      const res = await fxApi('/api/shell/output?id=' + myId);
+      if (FX_TERM.id !== myId) return;          // 期间被关/重开，丢弃
+      delay = 400;                              // 恢复正常节奏
       if (res && res.data) fxTermPrint(res.data);
       if (res && res.alive === false) {
         fxTermPrint('\n[shell 已退出]\n');
         fxTermStopTimer();
         FX_TERM.id = 0;
+        return;
       }
-    } catch (e) { /* 连接断了就停，别刷屏 */ }
-  }, 500);
+    } catch (e) {
+      // 连接断了不要死循环猛敲：逐步退到 2s，等它自己恢复。
+      // （不刷屏，也不把手机网络和 CPU 拖死。）
+      delay = Math.min(Math.round(delay * 1.6), 2000);
+    }
+    if (FX_TERM.id === myId) FX_TERM.timer = setTimeout(tick, delay);
+  };
+  FX_TERM.timer = setTimeout(tick, 400);
 }
 
 function fxTermStopTimer() {
-  if (FX_TERM.timer) clearInterval(FX_TERM.timer);
+  if (FX_TERM.timer) { clearTimeout(FX_TERM.timer); clearInterval(FX_TERM.timer); }
   FX_TERM.timer = null;
 }
 
@@ -9174,7 +9265,38 @@ function fxTermSend() {
   if (!inp) return;
   const line = inp.value;
   inp.value = '';
+  if (line.trim()) {
+    // 命令历史：手机上打长路径很痛苦，↑ 直接翻回来最省事。
+    if (FX_TERM.hist[FX_TERM.hist.length - 1] !== line) FX_TERM.hist.push(line);
+    if (FX_TERM.hist.length > 50) FX_TERM.hist.shift();
+  }
+  FX_TERM.hpos = -1;
+  FX_TERM.draft = '';
   fxTermSendRaw(line + '\n');
+  // 发送后把焦点留在输入框：不然软键盘一收，想再敲一行还得点一次。
+  if (document.activeElement !== inp) { try { inp.focus(); } catch (e) { /* 桌面端忽略 */ } }
+}
+
+/** 命令历史翻页：step=-1 上一条，step=1 下一条。 */
+function fxTermHistory(step) {
+  const inp = document.getElementById('fxTermInput');
+  const hist = FX_TERM.hist;
+  if (!inp || !hist.length) return;
+  if (FX_TERM.hpos < 0) {
+    if (step > 0) return;                  // 已经是最新的草稿，往下没东西
+    FX_TERM.draft = inp.value;             // 记住没发出去的那半行
+    FX_TERM.hpos = hist.length - 1;
+  } else {
+    FX_TERM.hpos += step;
+  }
+  if (FX_TERM.hpos >= hist.length) {
+    FX_TERM.hpos = -1;
+    inp.value = FX_TERM.draft || '';
+    return;
+  }
+  if (FX_TERM.hpos < 0) FX_TERM.hpos = 0;
+  inp.value = hist[FX_TERM.hpos];
+  try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) { /* 忽略 */ }
 }
 
 
@@ -9191,9 +9313,9 @@ async function fxTermCopyAll() {
 function fxTermClear() {
   const out = document.getElementById('fxTermOut');
   if (out) out.textContent = '';
+  FX_SGR.classes = [];   // 清屏后颜色状态跟着归零，免得下一行莫名变色
 }
 
-/** 选中某段就复制那一段（长按菜单里也能用）。 */
 /** 中断：往 pty 写 \u0003，等于按 Ctrl-C。 */
 function fxTermInterrupt() {
   fxTermSendRaw('\u0003');
@@ -9275,6 +9397,17 @@ function fxBindTermInput() {
     if (ev.key === 'Enter' || ev.keyCode === 13) {
       ev.preventDefault();
       fxTermSend();
+      return;
+    }
+    // 外接键盘 / Termux 式操作：↑↓ 翻命令历史
+    if (ev.key === 'ArrowUp' || ev.keyCode === 38) {
+      ev.preventDefault();
+      fxTermHistory(-1);
+      return;
+    }
+    if (ev.key === 'ArrowDown' || ev.keyCode === 40) {
+      ev.preventDefault();
+      fxTermHistory(1);
     }
   });
 }
