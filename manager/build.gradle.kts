@@ -60,12 +60,14 @@ fun getGitDescribe(): String {
     return desc
 }
 
-// 版本号跟随仓库提交数自动推算（offset 与内核 Kbuild / 官方 CI 保持一致），不再写死。
-// 仍可用 -PKSU_VERSION_CODE / -PKSU_VERSION_NAME 显式覆盖。
+// 版本号 = 官方 dev CI 产物的版本号，静态写死。
+// 官方 build-manager 的算法是 30000 + 提交数 + 700，dev @ 7fc2df69b 提交数 4629，
+// 官方 CI 打出来的就是 35329，版本名 v4.2.0-rc3，这里与官方保持一致。
+// 需要临时覆盖仍可用 -PKSU_VERSION_CODE / -PKSU_VERSION_NAME。
 extra["managerVersionCode"] = project.findProperty("KSU_VERSION_CODE")?.toString()?.toIntOrNull()
-    ?: (getGitCommitCount() + 30700)
+    ?: 35329
 extra["managerVersionName"] = project.findProperty("KSU_VERSION_NAME")?.toString()
-    ?: getGitDescribe()
+    ?: "v4.2.0-rc3"
 extra["isPrBuild"] = project.findProperty("IS_PR_BUILD")?.toString()?.toBoolean() ?: false
 extra["defaultManagerPackageName"] = "com.resukisu.resukisu"
 extra["managerPackageName"] = project.findProperty("KSU_PACKAGE_NAME")?.toString() ?: extra["defaultManagerPackageName"]

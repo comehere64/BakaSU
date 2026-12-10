@@ -4,6 +4,7 @@
 #include <linux/kernel.h>
 #include <linux/limits.h>
 #include <linux/slab.h>
+#include <linux/string.h>
 #include <linux/version.h>
 #ifdef CONFIG_KSU_DEBUG
 #include <linux/moduleparam.h>
@@ -421,7 +422,9 @@ int get_pkg_from_apk_path(char *pkg, const char *path)
         return -1;
 
     // Copying the package name
-    strncpy(pkg, second_last_slash + 1, pkg_len);
+    // 用 memcpy 而不是 strncpy：长度已经用 pkg_len 卡在 KSU_MAX_PACKAGE_NAME 以内，
+    // strncpy 会触发 -Wstringop-truncation，且语义上这里并不是「截断拷贝」。
+    memcpy(pkg, second_last_slash + 1, pkg_len);
     pkg[pkg_len] = '\0';
 
     return 0;
