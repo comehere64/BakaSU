@@ -23,7 +23,6 @@
   --text-secondary: #4d4d4d;    /* onSurfaceSecondary (0xCC000000) */
   --text-tertiary: #76767b;     /* 4.52:1 — 保留可读下限 */
   --accent: #3482ff;            /* primary */
-  --accent-pressed: #277af7;    /* dark 的 primary，作按下态 */
   --accent-light: #eaf2ff;      /* tertiaryContainer */
   --accent-text: #2b72e0;       /* 4.58:1 on white：小字/链接用 */
   --divider: #e0e0e0;           /* dividerLine */
@@ -74,10 +73,8 @@
   --text-secondary: #d9d9d9;    /* onSecondaryVariant */
   --text-tertiary: #a1a1a6;     /* 6.61:1 */
   --accent: #277af7;            /* primary */
-  --accent-pressed: #0073dd;    /* primaryVariant */
   --accent-light: #2b3b54;      /* tertiaryContainer */
   --accent-text: #6aa9ff;       /* 深底小字用，更亮 */
-  --outline: #505050;
   --divider: #434343;
   --success: #30d158;
   --success-bg: #1a2e1f;
@@ -360,21 +357,9 @@ body.modal-open { overflow: hidden; }
     .app-arrow { color: var(--text-secondary); opacity: 0.5; flex-shrink: 0; }
     .app-arrow svg { width: 10px; height: 16px; }
 
-    .app-profile-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--bg); z-index: 1000; overflow-y: auto; }
-    .app-profile-overlay.active { display: block; }
-    .app-profile-topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; padding-top: calc(12px + var(--safe-top)); background: var(--bg); position: sticky; top: 0; z-index: 10; }
-    .app-profile-title { font-size: 18px; font-weight: 600; color: var(--text-primary); }
     .icon-btn { width: 40px; height: 40px; border-radius: 12px; border: none; background: transparent; color: var(--text-primary); cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .icon-btn:active { background: var(--card-bg); }
     .icon-btn svg { width: 24px; height: 24px; }
-    .app-profile-content { padding: 0 12px var(--bottom-space); }
-    .app-profile-header { display: flex; align-items: center; padding: 20px 16px; background: var(--card-bg); border-radius: 20px; margin-bottom: 20px; }
-    .app-profile-icon { width: 64px; height: 64px; border-radius: 16px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; font-size: 28px; margin-right: 16px; flex-shrink: 0; }
-    .app-profile-info { flex: 1; min-width: 0; }
-    .app-profile-name { font-size: 20px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
-    .app-profile-pkg { font-size: 13px; color: var(--text-secondary); margin-bottom: 2px; }
-    .app-profile-version { font-size: 12px; color: var(--text-secondary); opacity: 0.7; }
-    .app-profile-uid { font-size: 12px; font-weight: 600; color: #007aff; background: rgba(0, 122, 255, 0.1); padding: 4px 10px; border-radius: 10px; flex-shrink: 0; }
 
     .fm-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 10px 0 calc(10px + var(--safe-bottom)); }
     #page-files { padding: 0 12px; }
@@ -500,7 +485,6 @@ body.modal-open { overflow: hidden; }
     body.keyboard-open .modal-overlay,
     body.keyboard-open .fm-editor,
     body.keyboard-open .webui-frame,
-    body.keyboard-open .app-profile-overlay { padding-bottom: var(--keyboard-inset); }
     body.keyboard-open .modal-overlay .modal { border-radius: var(--radius); }
     .fm-editor.show { display: flex; }
     .fm-editor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 0.5px solid var(--border); }
@@ -654,8 +638,6 @@ body.modal-open { overflow: hidden; }
   --fx-text2: #4d4d4d;     /* 次级 */
   --fx-text3: #76767b;     /* 弱化（4.52:1） */
   --fx-line: #e0e0e0;      /* 分隔线浅灰 */
-  --fx-surface: #f7f7f7;
-  --fx-bg: #ffffff;        /* 页面底色白 */
 }
 #page-files.active { display: flex; }
 
@@ -676,8 +658,8 @@ body.modal-open { overflow: hidden; }
 
 /* ===== miuix / HyperOS 风格硬化 ===== */
 :root {
-  --miuix-radius-card: 20px;     /* HyperOS 面板圆角更大 */
-  --miuix-radius-group: 16px;
+  --miuix-radius-card: 20px;     /* 卡片 */
+  --miuix-radius-group: 16px;    /* 分组 */
 }
 /* 卡片：更大的圆角 + 柔和阴影（HyperOS 那种"浮起来"的感觉） */
 .fx-pane {
@@ -686,15 +668,7 @@ body.modal-open { overflow: hidden; }
 }
 
 /* 行：HyperOS 的行更高、左右留白更多，图标带底色圆角块 */
-.fx-row-name { font-size: var(--fx-name-fs, 13.5px); font-weight: 500; }
-.fx-row-meta { font-size: var(--fx-meta-fs, 10.5px); color: var(--fx-text3); margin-top: 1px; opacity: 0.78; }
 
-/* 顶栏：HyperOS 是大标题 + 副标题，去掉按钮的圆形底 */
-.fx-titlebar { padding: 6px 10px; border-bottom: 0; }
-.fx-tb-path { font-size: 16px; font-weight: 600; line-height: 1.2; }
-.fx-tb-sub { font-size: 11.5px; line-height: 1.2; }
-.fx-tb-btn { border-radius: 14px; color: #ffffff; }
-.fx-tb-btn:active { background: rgba(255,255,255,0.14); }
 
 /* 底栏：胶囊容器 + 图标均分（HyperOS 底部操作条） */
 /* 底栏：悬浮 + 液态玻璃
@@ -743,11 +717,6 @@ body.modal-open { overflow: hidden; }
 .fx-cell { border-radius: var(--miuix-radius-group); }
 
 /* ===== miuix 视觉：圆角卡片 + 细分割线 ===== */
-:root {
-  --miuix-radius-card: 16px;
-  --miuix-radius-group: 12px;
-  --miuix-radius-pill: 999px;
-}
 /* 两栏各做成一张卡片，中间留缝 */
 [data-theme="dark"] .fx-pane { box-shadow: none; }
 /* 右栏不再需要分隔线（卡片已经有边界） */
@@ -755,7 +724,6 @@ body.modal-open { overflow: hidden; }
 /* 行：miuix 的分割线更淡，最后一行不留线 */
 .fx-row:last-child { border-bottom: 0; }
 /* 顶栏与底栏：跟随 surface，去掉硬边框感 */
-.fx-titlebar { border-bottom: 0; }
 /* 面板/弹窗圆角对齐 miuix */
 .fx-sheet { border-radius: var(--miuix-radius-card); }
 .fx-dlg { border-radius: var(--miuix-radius-card); }
@@ -1632,8 +1600,6 @@ body.fm-files .topbar { display: none; }
 .fx-row { min-height: var(--fx-row-h); padding: var(--fx-row-pad) clamp(10px, 3vw, 16px); }
 .fx-row-icon { width: var(--fx-icon); height: var(--fx-icon); }
 .fx-row-icon svg { width: var(--fx-icon-svg); height: var(--fx-icon-svg); }
-.fx-row-name { font-size: var(--fx-name-fs); }
-.fx-row-meta { font-size: var(--fx-meta-fs); }
 
 /* 平板：双栏更宽，一屏能放下更多，字号再涨一点但别太大 */
 @media (min-width: 600px) {
@@ -2018,42 +1984,6 @@ html { -webkit-text-size-adjust: 100%; }
   color: var(--accent-text);
   flex: 0 0 auto;
 }
-
-/* ============================================================
-   HyperOS 尺寸终稿（放在样式表最后，覆盖前面的零散规则）
-   只调整尺寸/圆角/行高，不改结构，避免与他人规则打架
-   ============================================================ */
-:root {
-  --miuix-radius-card: 20px;   /* 卡片 */
-  --miuix-radius-ctl: 14px;    /* 控件 */
-  --miuix-radius-sm: 12px;     /* 小元素 */
-  --row-h: 56px;               /* 列表行高 */
-}
-/* 行：更高、图标带底色块 */
-/* 图标容器：尺寸交给 --fx-icon 令牌（响应式），这里只管外观 */
-.fx-row-icon {
-  border-radius: var(--miuix-radius-sm);
-  display: flex; align-items: center; justify-content: center;
-}
-.fx-row-name { font-size: var(--fx-name-fs, 13.5px); font-weight: 500; }
-.fx-row-meta { font-size: var(--fx-meta-fs, 10.5px); margin-top: 1px; opacity: 0.78; }
-/* 顶栏大标题 */
-.fx-titlebar { padding: 2px 4px; }
-.fx-tb-path { font-size: 17px; font-weight: 600; color: #ffffff; }
-.fx-tb-sub { font-size: 12.5px; }
-/* 底栏胶囊 */
-
-/* 面板与弹窗 */
-.fx-sheet { border-radius: var(--miuix-radius-card); padding: 6px 0; }
-.fx-sheet-item { min-height: 52px; padding: 0 16px; }
-.fx-dlg, .fm-modal-card { border-radius: var(--miuix-radius-card); }
-.fx-dlg-btn { border-radius: var(--miuix-radius-ctl); min-height: 40px; }
-/* 控件统一圆角 + 按下反馈 */
-.icon-btn, .module-btn, .batch-bar button, .fx-dlg-input, .fx-st-input, #fxTermInput {
-  border-radius: var(--miuix-radius-ctl);
-}
-/* 图标视图 */
-.fx-cell { border-radius: var(--miuix-radius-card); }
 
 </style>
 </head>
@@ -4252,7 +4182,6 @@ function fmGo(i, path) {
   return fmLoad(i);
 }
 
-let fmPathCommitted = { pane: -1, value: null };
 
 function fmArcOpen(i, zipPath) {
   const other = 1 - i;
@@ -4296,7 +4225,6 @@ function fmPickCancel() {
   switchPage(back);
 }
 
-let fmBooted = false;
 function fmReloadJumps() {
   return fmApi('/api/fs/jumps')
     .then(list => { FM.customRoots = Array.isArray(list) ? list : []; })
@@ -4330,10 +4258,6 @@ function fmSaveCustomRoots() {
 }
 
 
-const FM_SWIPE_SELECT = 40;
-const FM_SWIPE_START = 6;
-const FM_SWIPE_EATS_CLICK = 24;
-const FM_SWIPE_MAX = 88;
 
 let fmSwipeAnchor = null;
 
@@ -4411,8 +4335,6 @@ document.addEventListener('click', ev => {
   ev.preventDefault();
 }, true);
 
-const FM_PULL_ARM = 30;
-const FM_PULL_RELEASE = 130;
 
 const fmViewport = window.visualViewport;
 
@@ -4575,7 +4497,6 @@ let FM_PROPS = null;
 /** 从属性页直接跳到所在目录：关掉弹窗、切到那一栏、选中该文件。
  *
  *  以前「目录」只是一行字，想回去得关掉弹窗再一层层点进去。 */
-let FM_SUMS = null;
 
 // 复制到系统剪贴板。
 //
@@ -5950,7 +5871,6 @@ function actionBarHTML(o) {
 }
 
 /** 面包屑在长路径下自动贴到最右端，和 MT 一样先看见当前目录名。 */
-const FX_SCROLL_CRUMBS = 'fxScrollCrumbs';
 
 /* ===== toolbar.js ===== */
 // MT 风格文件管理器 —— 底部弹出面板（MT 里所有次级操作都走这种底部面板）
