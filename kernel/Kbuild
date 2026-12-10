@@ -76,9 +76,7 @@ include $(KSU_SRC)/tools/ddk_compatible.mk
 endif
 
 $(shell cd $(KSU_SRC); [ -f ../.git/shallow ] && $(GIT_BIN) fetch --unshallow)
-KSU_LOCAL_VERSION := $(shell cd $(KSU_SRC); $(GIT_BIN) rev-list --count HEAD)
-# 版本号与官方 dev CI 一致，静态固定。
-# 官方公式 30000 + 提交数 + 700；dev @ 7fc2df69b 提交数 4629 → 35329。
+# 版本号与官方 dev CI 一致，静态固定（KSU_LOCAL_VERSION 不再需要）。
 KSU_VERSION := 35329
 
 # 版本名同样取官方 dev 的 tag

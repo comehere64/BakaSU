@@ -10,28 +10,12 @@ const BOOTSTRAP_SOURCE: &str = "src/lkm_image_bootstrap.S";
 const BOOTSTRAP_OBJECT: &str = "lkm_image_bootstrap.o";
 const PREPARED_BOOTSTRAP_OBJECT: &str = ".lkm_image_bootstrap.o";
 
-fn get_git_version() -> Result<(u32, String), std::io::Error> {
-    let output = Command::new("git")
-        .args(["rev-list", "--count", "HEAD"])
-        .output()?;
-
-    let output = output.stdout;
-    let version_code = String::from_utf8(output).expect("Failed to read git count stdout");
-    let version_code: u32 = version_code
-        .trim()
-        .parse()
-        .map_err(|_| std::io::Error::other("Failed to parse git count"))?;
-    let version_code = 30000 + 700 + version_code; // For historical reasons
-
-    let version_name = String::from_utf8(
-        Command::new("git")
-            .args(["describe", "--tags", "--always"])
-            .output()?
-            .stdout,
-    )
-    .map_err(|_| std::io::Error::other("Failed to parse git count"))?;
-    let version_name = version_name.trim_start_matches('v').to_string();
-    Ok((version_code, version_name))
+fn get_version() -> (u32, String) {
+    // 版本号固定为官方 dev CI 的产物版本号，不再按本地提交数推算。
+    // 官方 build-manager / Kbuild 的公式是 30000 + 提交数 + 700，
+    // dev @ 7fc2df69b 提交数 4629 → 35329，版本名 v4.2.0-rc3。
+    // 本 fork 提交数比官方多（算出来是 35449），对不上官方版本，所以写死。
+    (35329, String::from("4.2.0-rc3"))
 }
 
 fn configure_bindgen() {
@@ -355,14 +339,7 @@ fn build_mkbootfs(out_directory: &Path) {
 fn main() {
     assemble_bootstrap();
 
-    let (code, name) = match get_git_version() {
-        Ok((code, name)) => (code, name),
-        Err(_) => {
-            // show warning if git is not installed
-            println!("cargo:warning=Failed to get git version, using 0.0.0");
-            (0, "0.0.0".to_string())
-        }
-    };
+    let (code, name) = get_version();
 
     let out_dir = env::var("OUT_DIR").expect("Failed to get $OUT_DIR");
     let out_dir = Path::new(&out_dir);
