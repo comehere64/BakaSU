@@ -869,6 +869,9 @@ body.modal-open { overflow: hidden; }
   background: #333333;
   border-radius: 10px;
 }
+/* 图形缩到方块内之后，1.8 的描边按比例缩下来会偏细（尤其小屏），
+   行内/宫格图标这里统一抬到 2，保证在深灰底上仍然清晰。 */
+.fx-row-icon svg, .fx-cell-icon svg { stroke-width: 2; }
 .fx-row-main { flex: 1 1 auto; min-width: 0; }
 .fx-row-name {
   /* MT 的名字是整行宽度，长名字只在末尾省略，不会缩成 "An..." */
@@ -904,9 +907,16 @@ body.modal-open { overflow: hidden; }
   border-bottom: 0 !important;
 }
 .fx-cell.sel { background: var(--fx-sel); }
-.fx-cell-icon { color: var(--fx-accent); display: flex; }
-.fx-cell.dir .fx-cell-icon { color: #e0a80a; }
-[data-theme="dark"] .fx-cell.dir .fx-cell-icon { color: var(--text-primary); }
+/* 宫格图标：与列表行同款「#333333 圆角方块 + 纯白图形」。
+   原来这里没给底板，图标是彩色裸图形（目录还是 #e0a80a 黄色），
+   和列表视图完全两个风格，切到「图标」视图就像换了个 App。 */
+.fx-cell-icon {
+  width: var(--fx-cell-icon, 40px); height: var(--fx-cell-icon, 40px);
+  display: flex; align-items: center; justify-content: center;
+  color: #ffffff; background: #333333; border-radius: 10px;
+}
+.fx-cell-icon svg { width: var(--fx-cell-icon-svg, 22px); height: var(--fx-cell-icon-svg, 22px); }
+.fx-cell.dir .fx-cell-icon { color: #ffffff; background: #333333; }
 .fx-cell-name {
   font-size: 11px; line-height: 1.3; text-align: center;
   color: var(--fx-text);
@@ -1595,8 +1605,14 @@ body.fm-files .topbar { display: none; }
   --fx-row-h: clamp(40px, 8.8vw, 46px);       /* 行高略抬，给图标留呼吸 */
   --fx-row-pad: clamp(3px, 1vw, 5px);
   /* 图标与文字比例：图标略大于字（MT 就是图标比字大一点点） */
-  --fx-icon: 22px;                             /* 图标块 */
-  --fx-icon-svg: 22px;                         /* 图标本体，与块同大 */
+  /* 图标块 22px、图形 15px：块比图形大一圈，露出圆角方块的底板，
+     看起来才是「深灰方块里嵌一个白色图形」；两者同为 22px 时图形会贴满，
+     完全看不到底板，观感就是一团白。 */
+  --fx-icon: 22px;                             /* 圆角方块底板 */
+  --fx-icon-svg: 16px;                         /* 内嵌图形（比底板小） */
+  /* 宫格视图的图标块（比列表大，按 MT 观感来） */
+  --fx-cell-icon: 40px;
+  --fx-cell-icon-svg: 23px;
   --fx-name-fs: 13.5px;                        /* 名字再小一档 */
   --fx-meta-fs: 10.5px;                        /* 时间戳/大小 更小 */
 }
@@ -1606,13 +1622,13 @@ body.fm-files .topbar { display: none; }
 
 /* 平板：双栏更宽，一屏能放下更多，字号再涨一点但别太大 */
 @media (min-width: 600px) {
-  #page-files { --fx-name-fs: 14.5px; --fx-meta-fs: 11.5px; --fx-icon: 24px; --fx-icon-svg: 24px; }
+  #page-files { --fx-name-fs: 14.5px; --fx-meta-fs: 11.5px; --fx-icon: 24px; --fx-icon-svg: 16px; --fx-cell-icon: 46px; --fx-cell-icon-svg: 26px; }
   .fx-tb-path { font-size: 19px; }
   .fx-tb-sub { font-size: 13px; }
 }
 /* 超窄屏（小屏手机）：优先保证名字能看清，元信息允许更省空间 */
 @media (max-width: 360px) {
-  #page-files { --fx-name-fs: 13px; --fx-meta-fs: 10px; --fx-icon: 20px; --fx-icon-svg: 20px; }
+  #page-files { --fx-name-fs: 13px; --fx-meta-fs: 10px; --fx-icon: 20px; --fx-icon-svg: 14px; --fx-cell-icon: 36px; --fx-cell-icon-svg: 21px; }
 }
 
 /* 文件管理页要占满整个宽度：外面 .content 的左右内边距会让它两边各缩进去一截，
@@ -5749,8 +5765,10 @@ function rowHTML(e, o) {
   const time = fmtTime(e.mtime);
 
   if (o.view === 'grid') {
+    // 宫格里目录也用实心文件夹，和列表保持一致（原来用描边 folder，
+    // 切到图标视图时目录样子会变，看着不像同一个东西）
     return `<div class="fx-cell${sel}${pick}${dir}"${idx}>`
-      + `<div class="fx-cell-icon">${icon(kind, 30)}</div>`
+      + `<div class="fx-cell-icon">${icon(e.is_dir ? 'folderSolid' : kind, 30)}</div>`
       + `<div class="fx-cell-name">${esc(e.name)}</div>`
       + `</div>`;
   }
