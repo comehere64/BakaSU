@@ -13,9 +13,9 @@ const PREPARED_BOOTSTRAP_OBJECT: &str = ".lkm_image_bootstrap.o";
 fn get_version() -> (u32, String) {
     // 版本号固定为官方 dev CI 的产物版本号，不再按本地提交数推算。
     // 官方 build-manager / Kbuild 的公式是 30000 + 提交数 + 700，
-    // dev @ 7fc2df69b 提交数 4629 → 35329，版本名 v4.2.0-rc3。
-    // 本 fork 提交数比官方多（算出来是 35449），对不上官方版本，所以写死。
-    (35329, String::from("4.2.0-rc3"))
+    // dev @ d23b055d 提交数 4634 → 35334，版本名 v4.2.0-rc3。
+    // 本 fork 提交数比官方多，对不上官方版本，所以写死。
+    (35334, String::from("4.2.0-rc3"))
 }
 
 fn configure_bindgen() {

@@ -2,6 +2,7 @@ kernelsu-objs := core/init.o
 kernelsu-objs += policy/allowlist.o
 kernelsu-objs += policy/app_profile.o
 kernelsu-objs += policy/feature.o
+kernelsu-objs += policy/uid_policy.o
 kernelsu-objs += feature/sucompat.o
 kernelsu-objs += feature/kernel_umount.o
 kernelsu-objs += feature/sulog.o
@@ -77,7 +78,8 @@ endif
 
 $(shell cd $(KSU_SRC); [ -f ../.git/shallow ] && $(GIT_BIN) fetch --unshallow)
 # 版本号与官方 dev CI 一致，静态固定（KSU_LOCAL_VERSION 不再需要）。
-KSU_VERSION := 35329
+# 官方公式 30000 + 提交数 + 700；dev @ d23b055d 提交数 4634 → 35334。
+KSU_VERSION := 35334
 
 # 版本名同样取官方 dev 的 tag
 KSU_TAG_NAME    := v4.2.0-rc3
